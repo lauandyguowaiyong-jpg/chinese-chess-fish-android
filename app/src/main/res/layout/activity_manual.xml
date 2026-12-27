@@ -27,20 +27,37 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/manual_title"
+                android:text="慕步 · 打谱"
                 android:textColor="@color/ui_ink"
                 android:textStyle="bold"
-                android:textSize="20sp"/>
+                android:textSize="19sp"/>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_pack_bt"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
+                android:text="新注库"
+                android:textSize="12sp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:textColor="#0F766E"
+                app:backgroundTint="#E6F6F4"
+                app:strokeColor="#0F766E"
+                app:strokeWidth="1dp"
+                app:cornerRadius="14dp"/>
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/openbt"
                 android:layout_width="wrap_content"
-                android:layout_height="48dp"
+                android:layout_height="40dp"
                 android:text="@string/manual_choose"
+                android:textSize="12sp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
                 android:textColor="@color/ui_red"
                 app:backgroundTint="@color/ui_surface"
                 app:strokeColor="@color/ui_line"
                 app:strokeWidth="1dp"
-                app:cornerRadius="16dp"/>
+                app:cornerRadius="14dp"/>
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -100,6 +117,55 @@
             android:layout_width="match_parent"
             android:layout_height="280dp"
             android:layout_marginVertical="6dp"/>
+        <!-- Mubu AI Coach Banner (always clearly visible) -->
+        <LinearLayout
+            android:id="@+id/mubu_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:gravity="center_vertical"
+            android:background="#E6F6F4"
+            android:orientation="horizontal">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/mubu_status_tv"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="慕步 AI 教练已就绪"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="#0F766E"
+                    android:maxLines="1"
+                    android:ellipsize="end"/>
+                <TextView
+                    android:id="@+id/mubu_pv_preview_tv"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="打开古谱或点击右侧「AI 讲解」查看引擎与自然语言解释"
+                    android:textSize="11sp"
+                    android:textColor="#2C5E5A"
+                    android:maxLines="2"
+                    android:ellipsize="end"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_coach_bt"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="8dp"
+                android:text="✦ AI 讲解"
+                android:textSize="12sp"
+                android:textColor="#FFFFFF"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                app:backgroundTint="#8C2D19"
+                app:cornerRadius="12dp"/>
+        </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -213,7 +279,6 @@
                     android:textSize="12sp"
                     android:textColor="@color/ui_muted"/>
             </LinearLayout>
-
         </LinearLayout>
         <HorizontalScrollView
             android:id="@+id/branch_scroll"
