@@ -3,20 +3,23 @@ package com.zfdang.chess
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.isGone
-import com.zfdang.chess.utils.PathUtil
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zfdang.chess.controllers.ControllerListener
 import com.zfdang.chess.controllers.ManualController
 import com.zfdang.chess.databinding.ActivityManualBinding
@@ -24,10 +27,12 @@ import com.zfdang.chess.gamelogic.GameStatus
 import com.zfdang.chess.manuals.ManualLibrary
 import com.zfdang.chess.manuals.ManualLibraryPreparation
 import com.zfdang.chess.manuals.XQFParser
+import com.zfdang.chess.mubu.MubuAnnotation
+import com.zfdang.chess.mubu.MubuAnnotationStore
+import com.zfdang.chess.mubu.MubuArrowOverlayView
+import com.zfdang.chess.mubu.MubuCoachUi
+import com.zfdang.chess.utils.PathUtil
 import com.zfdang.chess.views.ChessView
-import androidx.activity.result.contract.ActivityResultContracts
-import android.view.ViewGroup
-import com.google.android.material.button.MaterialButton
 import java.io.File
 import java.io.FileInputStream
 
@@ -47,28 +52,32 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         }
     }
 
-    // 防止重复点击
-    private val MIN_CLICK_DELAY_TIME: Int = 100
-    private var curClickTime: Long = 0
-    private var lastClickTime: Long = 0
+    // Mubu annotation pack importer (JSON)
+    private val packImporter = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("无法读取文件")
+            val added = MubuAnnotationStore.importPackJson(this, raw)
+            Toast.makeText(this, "导入成功，新增 $added 条新注（总计 ${MubuAnnotationStore.count(this)} 条）", Toast.LENGTH_LONG).show()
+            updateMubuOverlay()
+        }.onFailure {
+            Toast.makeText(this, "导入失败：${it.message}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private lateinit var binding: ActivityManualBinding
     private lateinit var chessLayout: FrameLayout
-
-    // 棋盘
     private lateinit var chessView: ChessView
-
-    // controller, player, game
+    private lateinit var mubuOverlay: MubuArrowOverlayView
     private lateinit var controller: ManualController
-
-    // mediaplayer
     private lateinit var soundPlayer: SoundPlayer
+    private var currentMubuAnnotation: MubuAnnotation? = null
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Disable screen saver
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         binding = ActivityManualBinding.inflate(layoutInflater)
@@ -80,15 +89,17 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
             override fun handleOnBackPressed() { saveThenExit() }
         })
 
-        // new game
         controller = ManualController(this)
 
-        // 初始化棋盘
         chessLayout = binding.chesslayout
         chessView = ChessView(this, controller)
         chessLayout.addView(chessView)
 
-        // Bind all imagebuttons here, and set their onClickListener
+        // Mubu non-blocking PV arrow overlay
+        mubuOverlay = MubuArrowOverlayView(this)
+        chessLayout.addView(mubuOverlay)
+        MubuAnnotationStore.ensureLoaded(this)
+
         val imageButtons = listOf(
             binding.openbt,
             binding.firstbt,
@@ -96,26 +107,26 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
             binding.forwardbt,
             binding.gamebt,
             binding.exitbt,
+            binding.mubuCoachBt,
+            binding.mubuPackBt,
         )
         for (button in imageButtons) {
             button.setOnClickListener(this)
         }
 
-        // init audio files
         soundPlayer = SoundPlayer(this, controller)
 
         updateNavigation()
+        updateMubuOverlay()
 
-        // init status text
         setStatusText(getString(R.string.manual_not_loaded))
         binding.openbt.isEnabled = false
 
-        // run initManual() after delaying 500ms
         Handler(Looper.getMainLooper()).postDelayed({
             if (!isFinishing && !isDestroyed) initManual()
         }, 500)
 
-        last_selected_path = PathUtil.getInternalAppFilesDir(this,"XQF")
+        last_selected_path = PathUtil.getInternalAppFilesDir(this, "XQF")
     }
 
     private fun initManual() {
@@ -158,7 +169,6 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         }
     }
 
-    // create function to set status text
     fun setStatusText(text: String) {
         binding.statustv.text = text
     }
@@ -168,39 +178,98 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         finish()
     }
 
+    private fun currentOrigComment(): String {
+        val m = controller.manual ?: return ""
+        val node = controller.moveNode ?: return m.annotation.orEmpty()
+        return if (node.move == null) m.annotation.orEmpty() else node.move.comment.orEmpty()
+    }
+
+    private fun updateMubuOverlay() {
+        val fen = runCatching { controller.game.currentBoard.toFENString() }.getOrDefault("")
+        val ann = if (fen.isNotBlank()) MubuAnnotationStore.findByFen(this, fen) else null
+        currentMubuAnnotation = ann
+
+        if (ann != null) {
+            mubuOverlay.setMoves(ann.bestUci, ann.bookUci)
+            binding.mubuBanner.setBackgroundColor(Color.parseColor("#FEF3DF"))
+            binding.mubuStatusTv.setTextColor(Color.parseColor("#8C2D19"))
+            binding.mubuStatusTv.text = "★ ${ann.sourceLabel} · ${ann.evalDesc.ifBlank { "可点击查看" }}"
+            val pvHint = if (ann.pv1Zh.isNotBlank()) "首选 ${ann.bestZh} ｜ PV1：${ann.pv1Zh}" else ann.card.summary
+            binding.mubuPvPreviewTv.setTextColor(Color.parseColor("#5B3A10"))
+            binding.mubuPvPreviewTv.text = pvHint
+            binding.mubuCoachBt.text = "★ 查看讲解"
+        } else {
+            mubuOverlay.clear()
+            val total = MubuAnnotationStore.count(this)
+            binding.mubuBanner.setBackgroundColor(Color.parseColor("#E6F6F4"))
+            binding.mubuStatusTv.setTextColor(Color.parseColor("#0F766E"))
+            binding.mubuStatusTv.text = "慕步 AI 教练已就绪（新注库 $total 条）"
+            binding.mubuPvPreviewTv.setTextColor(Color.parseColor("#2C5E5A"))
+            binding.mubuPvPreviewTv.text = "此步暂无离线新注；点击右侧按钮可调用 BYOK 大模型实时讲解"
+            binding.mubuCoachBt.text = "✦ AI 讲解"
+        }
+    }
+
+    private fun onMubuCoachClicked() {
+        val existing = currentMubuAnnotation
+        if (existing != null) {
+            MubuCoachUi.showAnnotationDialog(
+                activity = this,
+                ann = existing,
+                origComment = currentOrigComment(),
+                arrowsVisible = mubuOverlay.showArrows,
+                onToggleArrows = { mubuOverlay.showArrows = !mubuOverlay.showArrows },
+            )
+            return
+        }
+        if (controller.manual == null) {
+            MubuCoachUi.showPackSummaryAndActions(
+                activity = this,
+                onImportClicked = { packImporter.launch("application/json") },
+                onApiSettingsClicked = { MubuCoachUi.showApiSettingsDialog(this) },
+            )
+            return
+        }
+        val fen = controller.game.currentBoard.toFENString()
+        val title = controller.manual.title?.takeIf { it.isNotBlank() } ?: controller.manual.filename
+        val ply = controller.game.history.size
+        MubuCoachUi.requestLiveExplanation(
+            activity = this,
+            fen = fen,
+            gameTitle = title,
+            ply = ply,
+            origComment = currentOrigComment(),
+        ) { ann ->
+            updateMubuOverlay()
+            MubuCoachUi.showAnnotationDialog(
+                activity = this,
+                ann = ann,
+                origComment = currentOrigComment(),
+                arrowsVisible = mubuOverlay.showArrows,
+                onToggleArrows = { mubuOverlay.showArrows = !mubuOverlay.showArrows },
+            )
+        }
+    }
 
     override fun onClick(v: View?) {
-        // handle events for all imagebuttons in activity_player.xml
-        when(v) {
-            binding.openbt -> {
-                showOpenManualDialog()
-            }
-            binding.forwardbt -> {
-                controller.manualForward()
-            }
-            binding.backbt -> {
-                controller.manualBack()
-            }
-            binding.firstbt -> {
-                // pro-process all manuals in external_storage/xqf
-                // for debug purpose only
-//                processPath(PathUtil.getInternalAppFilesDir(this,"XQF"))
-                
-                controller.manualFirst()
-            }
+        when (v) {
+            binding.openbt -> showOpenManualDialog()
+            binding.forwardbt -> controller.manualForward()
+            binding.backbt -> controller.manualBack()
+            binding.firstbt -> controller.manualFirst()
             binding.gamebt -> {
-                // Upstream UCI uses process-global streams. Release the idle manual engine
-                // before the game creates its session; the manual itself remains on the back stack.
                 controller.player.close()
-                // start game activity here
                 val intent = Intent(this, GameActivity::class.java)
                 intent.putExtra("FENString", controller.game.currentBoard.toFENString())
                 startActivity(intent)
             }
-            binding.exitbt -> {
-                saveThenExit();
-            }
-
+            binding.exitbt -> saveThenExit()
+            binding.mubuCoachBt -> onMubuCoachClicked()
+            binding.mubuPackBt -> MubuCoachUi.showPackSummaryAndActions(
+                activity = this,
+                onImportClicked = { packImporter.launch("application/json") },
+                onApiSettingsClicked = { MubuCoachUi.showApiSettingsDialog(this) },
+            )
         }
     }
 
@@ -257,7 +326,6 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         val params = binding.chesslayout.layoutParams as ViewGroup.MarginLayoutParams
         val available = binding.root.height - binding.root.paddingTop - binding.root.paddingBottom - fixedHeight - params.topMargin - params.bottomMargin
         val fullHeight = (content.width - content.paddingLeft - content.paddingRight) * ChessView.BOARD_HEIGHT / ChessView.BOARD_WIDTH
-        // Keep the board usable on short screens; the whole page can then scroll.
         val height = minOf(fullHeight, available.coerceAtLeast((240 * resources.displayMetrics.density).toInt()))
         if (height > 0 && params.height != height) {
             params.height = height
@@ -278,35 +346,18 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
     fun loadManualFromFile(file: String) {
         val result = controller.loadManualFromFile(file)
 
-        if(result) {
-            if(controller.manual.title == null || controller.manual.title.isEmpty()) {
-                binding.textViewTitle.text = controller.manual.filename
-            } else {
-                binding.textViewTitle.text = controller.manual.title
-            }
-
-            // if controller.manual.red is empty, then hide textViewRed
-            if(controller.manual.red.isEmpty()) {
-                binding.textViewRed.visibility = View.VISIBLE
-                binding.textViewRed.text = getString(R.string.manual_red_unknown)
-            } else {
-                binding.textViewRed.visibility = View.VISIBLE
-                binding.textViewRed.text = controller.manual.red
-            }
-            if(controller.manual.black.isEmpty()) {
-                binding.textViewBlack.visibility = View.VISIBLE
-                binding.textViewBlack.text = getString(R.string.manual_black_unknown)
-            } else {
-                binding.textViewBlack.visibility = View.VISIBLE
-                binding.textViewBlack.text = controller.manual.black
-            }
+        if (result) {
+            binding.textViewTitle.text = if (controller.manual.title.isNullOrEmpty()) controller.manual.filename else controller.manual.title
+            binding.textViewRed.visibility = View.VISIBLE
+            binding.textViewRed.text = controller.manual.red.ifEmpty { getString(R.string.manual_red_unknown) }
+            binding.textViewBlack.visibility = View.VISIBLE
+            binding.textViewBlack.text = controller.manual.black.ifEmpty { getString(R.string.manual_black_unknown) }
             binding.textViewResult.text = controller.manual.result.ifBlank { "·" }
             showNote(controller.manual.annotation)
-
             hideAllChoiceBts()
-            var hint = "棋谱加载成功" + "," + controller.getFirstMoveColor()
-            binding.statustv.text = hint
+            binding.statustv.text = "棋谱加载成功," + controller.getFirstMoveColor()
             updateNavigation()
+            updateMubuOverlay()
         } else {
             controller.manual = null
             controller.moveNode = null
@@ -321,116 +372,33 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
             binding.notescroll.scrollTo(0, 0)
             binding.statustv.setText(R.string.manual_load_failed)
             updateNavigation()
+            updateMubuOverlay()
         }
     }
 
-
     override fun onGameEvent(status: GameStatus?, message: String?) {
-        Log.d(  "ManualActivity", "onGameEvent: $status, $message")
-        when(status) {
-            GameStatus.ILLEGAL -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.illegal();
-            }
-            GameStatus.MOVE -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.move();
-
-                hideAllChoiceBts()
-            }
-            GameStatus.CAPTURE -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.capture()
-            }
-            GameStatus.CHECK -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.check()
-            }
-            GameStatus.CHECKMATE -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.checkmate()
-            }
-            GameStatus.SELECT -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.select()
-            }
-            GameStatus.WIN -> message?.let { setStatusText(it) }
-            GameStatus.LOSE -> message?.let { setStatusText(it) }
-            GameStatus.DRAW -> message?.let { setStatusText(it) }
-            GameStatus.ENGINE -> message?.let { setStatusText(it) }
-            null -> TODO()
-            GameStatus.MULTIPV -> {
-                // show message
-                message?.let { setStatusText(it) }
-
-                showBranches()
-
-                soundPlayer.ready()
-            }
-            GameStatus.UPDATEUI -> {
-                message?.let { setStatusText(message) }
-                // do nothing here
-            }
+        Log.d("ManualActivity", "onGameEvent: $status, $message")
+        when (status) {
+            GameStatus.ILLEGAL -> { message?.let { setStatusText(it) }; soundPlayer.illegal() }
+            GameStatus.MOVE -> { message?.let { setStatusText(it) }; soundPlayer.move(); hideAllChoiceBts() }
+            GameStatus.CAPTURE -> { message?.let { setStatusText(it) }; soundPlayer.capture() }
+            GameStatus.CHECK -> { message?.let { setStatusText(it) }; soundPlayer.check() }
+            GameStatus.CHECKMATE -> { message?.let { setStatusText(it) }; soundPlayer.checkmate() }
+            GameStatus.SELECT -> { message?.let { setStatusText(it) }; soundPlayer.select() }
+            GameStatus.WIN, GameStatus.LOSE, GameStatus.DRAW, GameStatus.ENGINE -> message?.let { setStatusText(it) }
+            null -> return
+            GameStatus.MULTIPV -> { message?.let { setStatusText(it) }; showBranches(); soundPlayer.ready() }
+            GameStatus.UPDATEUI -> message?.let { setStatusText(it) }
         }
 
         updateNavigation()
-        if(controller.manual != null && controller.moveNode != null) {
-            // update textViewNote
-            if(controller.moveNode.move == null) {
-                // headMove, show manual annotation
-                showNote(controller.manual.annotation)
-            } else {
-                // show move comment
-                showNote(controller.moveNode.move.comment)
-            }
+        if (controller.manual != null && controller.moveNode != null) {
+            if (controller.moveNode.move == null) showNote(controller.manual.annotation)
+            else showNote(controller.moveNode.move.comment)
         }
+        updateMubuOverlay()
     }
 
-    // to pre-process all manuals in external_storage/xqf
-    private fun processPath(path: String) {
-        Log.d("ManualActivity", "process path = $path")
-
-        // list all files in the path
-        val files = File(path).list()
-        for (file in files!!) {
-            // check the file extension, ignoring the case
-            val filepath = path + "/" + file
-            if(File(filepath).isDirectory()) {
-                Log.d("ManualActivity", "process path = $filepath")
-                processPath(filepath)
-            } else if(file.endsWith(".xqf", ignoreCase = true)) {
-                Log.d("ManualActivity", "process file = $filepath")
-                readXQFFile(filepath)
-            }
-        }
-    }
-
-    private fun readXQFFile(xqfFile: String) {
-        Log.d("ManualActivity", "Found XQF file: $xqfFile")
-
-        // load content from file assets/xqf/, and store it into char buffer
-        val inputStream = FileInputStream(xqfFile)
-        val buffer = inputStream.readBytes()
-        inputStream.close()
-
-        Log.d("ManualActivity", "Read ${buffer.size} bytes")
-
-        // use XQFGame to parse the buffer
-        val xqfManual = XQFParser.parse(buffer)
-        if(xqfManual == null) {
-            Log.e("ManualActivity", "Failed to parse XQF game from file: $xqfFile")
-            return
-        }
-
-        val result = xqfManual.validateAllMoves()
-        if (!result) {
-            Log.e("ManualActivity", "Failed to validate moves from file: $xqfFile")
-        }
-
-        Log.d("ManualActivity", "Parsed XQF game: " + xqfManual)
-    }
-
-    // create fun to handle onbackpressed
     override fun onDestroy() {
         if (::waitingDialog.isInitialized) waitingDialog.dismiss()
         if (::controller.isInitialized) controller.close()
@@ -439,7 +407,7 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
     }
 
     override fun onGameEvent(event: GameStatus?) {
-        onGameEvent(event, null);
+        onGameEvent(event, null)
     }
 
     override fun runOnUIThread(runnable: Runnable?) {
