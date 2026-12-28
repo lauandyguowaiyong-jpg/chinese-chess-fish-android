@@ -13,55 +13,52 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import androidx.appcompat.content.res.AppCompatResources
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.content.res.AppCompatResources
 import com.github.mikephil.charting.components.Description
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zfdang.chess.adapters.HistoryAndTrendAdapter
-import com.zfdang.chess.controllers.GameController
 import com.zfdang.chess.controllers.ControllerListener
+import com.zfdang.chess.controllers.GameController
 import com.zfdang.chess.databinding.ActivityGameBinding
 import com.zfdang.chess.gamelogic.GameStatus
+import com.zfdang.chess.mubu.MubuAnnotationStore
+import com.zfdang.chess.mubu.MubuArrowOverlayView
+import com.zfdang.chess.mubu.MubuCoachUi
+import com.zfdang.chess.mubu.MubuMemoryDb
+import com.zfdang.chess.mubu.MubuMemoryUi
+import com.zfdang.chess.mubu.MubuSandboxUi
 import com.zfdang.chess.openbook.BHOpenBook
 import com.zfdang.chess.views.ChessView
-
 
 class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerListener,
     View.OnClickListener, SettingDialogFragment.SettingDialogListener {
 
-    // 防止重复点击
     private val MIN_CLICK_DELAY_TIME: Int = 100
     private var curClickTime: Long = 0
     private var lastClickTime: Long = 0
 
     private lateinit var binding: ActivityGameBinding
     private lateinit var chessLayout: FrameLayout
-
-    // 棋盘
     private lateinit var chessView: ChessView
+    private lateinit var mubuOverlay: MubuArrowOverlayView
     private lateinit var historyAndTrendAdapter: HistoryAndTrendAdapter
-
-    // controller, player, game
     private lateinit var controller: GameController
-
-    // mediaplayer
     private lateinit var soundPlayer: SoundPlayer
-
     private lateinit var bhBook: BHOpenBook
 
     private var isFromManual = false
+    private var currentGameId = "game_${System.currentTimeMillis()}"
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Disable screen saver
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         binding = ActivityGameBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        // Insets change padding, not bounds, so the layout listener below would never fire for
-        // keyboard, rotation or cutout changes. Recompute the board from the insets callback too.
         com.zfdang.chess.utils.WindowInsetsUtil.apply(this, binding.root) {
             binding.root.post { fitBoardToScreen() }
         }
@@ -71,30 +68,32 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         binding.morebt.setOnClickListener {
             val expanded = binding.advancedTools.visibility != View.VISIBLE
             binding.advancedTools.visibility = if (expanded) View.VISIBLE else View.GONE
-            binding.morebt.text = if (expanded) "收起引擎与棋局工具  ▴" else "引擎与棋局工具  ▾"
+            binding.morebt.text = if (expanded) "收起更多棋局工具  ▴" else "更多棋局工具  ▾"
         }
 
-        // Size the board for the collapsed page; expanded tools may extend below the fold.
         binding.root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
                 binding.root.post { fitBoardToScreen() }
             }
         }
 
-        // new game
         controller = GameController(this)
         controller.loadGameStatus()
 
-        // 初始化棋盘
         chessLayout = binding.chesslayout
         chessView = ChessView(this, controller)
+        chessView.isFlipped = !controller.isHumanRed()
         chessLayout.addView(chessView)
         chessView.setOnTouchListener(this)
 
+        mubuOverlay = MubuArrowOverlayView(this)
+        mubuOverlay.isFlipped = chessView.isFlipped
+        chessLayout.addView(mubuOverlay)
+        MubuAnnotationStore.ensureLoaded(this)
+
         bhBook = BHOpenBook(this)
 
-        // Bind all imagebuttons here, and set their onClickListener
-        val imageButtons = listOf(
+        val buttons = listOf(
             binding.playerbt,
             binding.playerbackbt,
             binding.playerforwardbt,
@@ -112,67 +111,72 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
             binding.exitbt,
             binding.choice1bt,
             binding.choice2bt,
-            binding.choice3bt
+            binding.choice3bt,
+            binding.mubuFlipBt,
+            binding.mubuAiBt,
+            binding.mubuSandboxBt,
+            binding.mubuNoteBt,
+            binding.mubuMemBt,
         )
-        for (button in imageButtons) {
+        for (button in buttons) {
             button.setOnClickListener(this)
         }
 
-        // init audio files
         soundPlayer = SoundPlayer(this, controller)
 
-        // Bind historyTable and initialize it with dummy data
         val historyTable = binding.historyTable
         val chart = binding.trendchart
         historyAndTrendAdapter = HistoryAndTrendAdapter(this, historyTable, chart, controller)
         updateGameHistory()
 
-        // customize chart
-        chart.description = Description().apply {
-            text = ""
-        }
+        chart.description = Description().apply { text = "" }
         val xAxis = chart.xAxis
         xAxis.setGranularityEnabled(true)
         xAxis.position = com.github.mikephil.charting.components.XAxis.XAxisPosition.BOTTOM
         xAxis.granularity = 1f
-        val yAxis = chart.axisLeft
-        yAxis.setDrawGridLines(false)
-        yAxis.setDrawZeroLine(true);
-        val rightAxis = chart.axisRight
-        rightAxis.setDrawGridLines(false)
+        chart.axisLeft.setDrawGridLines(false)
+        chart.axisLeft.setDrawZeroLine(true)
+        chart.axisRight.setDrawGridLines(false)
 
-        // init button status
-        if(controller.isAutoPlay) {
-            binding.autoplaybt.setImageResource(R.drawable.play_circle)
-        } else {
-            binding.autoplaybt.setImageResource(R.drawable.pause_circle)
-        }
-        if(controller.isComputerPlaying){
-            binding.playerbt.setImageResource(R.drawable.computer)
-        } else {
-            binding.playerbt.setImageResource(R.drawable.person)
-        }
+        binding.autoplaybt.setImageResource(if (controller.isAutoPlay) R.drawable.play_circle else R.drawable.pause_circle)
+        binding.playerbt.setImageResource(if (controller.isComputerPlaying) R.drawable.computer else R.drawable.person)
 
-        // init status text
-        if(controller.isRedTurn){
+        updateMemoryChip()
+        if (controller.isRedTurn) {
             setStatusText("等待红方走棋")
-        } else if(controller.isBlackTurn) {
+        } else if (controller.isBlackTurn) {
             setStatusText("等待黑方走棋")
         }
 
-        // receive parameters from intent
         val fenString = intent.getStringExtra("FENString")
-        if(fenString != null){
+        if (fenString != null) {
             controller.startFENGame(fenString)
             isFromManual = true
             controller.toggleComputerAutoPlay()
             binding.autoplaybt.setImageResource(R.drawable.pause_circle)
+        } else if (controller.isComputerPlaying && controller.isAutoPlay && controller.isComputerTurn()) {
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed && controller.isComputerTurn()) {
+                    controller.computerForward()
+                }
+            }, 900)
         }
+    }
+
+    private fun updateMemoryChip() {
+        val global = controller.settings?.mubu_global_memory == true
+        binding.mubuMemBt.text = if (global) "记忆:全局" else "记忆:当局"
+    }
+
+    private fun recentMovesZh(): List<String> = controller.game.history.map { it.chsString }
+
+    private fun applyFlipState(flipped: Boolean) {
+        chessView.isFlipped = flipped
+        mubuOverlay.isFlipped = flipped
     }
 
     override fun onTouch(v: View?, event: MotionEvent?): Boolean {
         if (event == null) return false
-        // A page drag is intercepted by the scroll view and cancels this tap.
         if (event.action != MotionEvent.ACTION_UP) return true
         lastClickTime = System.currentTimeMillis()
         if (lastClickTime - curClickTime < MIN_CLICK_DELAY_TIME) return true
@@ -195,7 +199,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         val boardParams = binding.chesslayout.layoutParams as ViewGroup.MarginLayoutParams
         val available = binding.root.height - binding.root.paddingTop - binding.root.paddingBottom - fixedHeight - boardParams.topMargin - boardParams.bottomMargin
         val fullWidthHeight = (content.width - content.paddingLeft - content.paddingRight) * ChessView.BOARD_HEIGHT / ChessView.BOARD_WIDTH
-        val height = minOf(fullWidthHeight, available.coerceAtLeast(0))
+        val height = minOf(fullWidthHeight, available.coerceAtLeast((220 * resources.displayMetrics.density).toInt()))
         if (boardParams.height != height) {
             boardParams.height = height
             binding.chesslayout.layoutParams = boardParams
@@ -204,64 +208,82 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
 
     private fun updateGameHistory() {
         historyAndTrendAdapter.update()
-        binding.historyTitle.text = if (controller.isShowTrends) "局势评估" else "棋局记录"
+        val noteCount = MubuMemoryDb.get(this).getNotesForGame(currentGameId).size
+        val noteSuffix = if (noteCount > 0) "（含批注 $noteCount 条 📝）" else ""
+        binding.historyTitle.text = if (controller.isShowTrends) "局势评估" else "棋局记录$noteSuffix"
         binding.historyEmpty.visibility =
             if (controller.game.history.isEmpty() && !controller.isShowTrends) View.VISIBLE else View.GONE
         binding.trendchart.visibility = if (controller.isShowTrends) View.VISIBLE else View.GONE
         binding.historyscroll.visibility = if (controller.isShowTrends) View.GONE else View.VISIBLE
     }
 
-    // create function to set status text
     fun setStatusText(text: String) {
         binding.statustv.text = text
-        binding.opponentLabel.text = if (controller.isComputerPlaying) "你执红 · 电脑执黑" else "红黑双方 · 人工执棋"
+        binding.opponentLabel.text = when {
+            !controller.isComputerPlaying -> "双人对弈 · 人工执棋"
+            controller.isHumanRed() -> "你执红 · 电脑执黑（${Settings.skillLabel(controller.settings.skill_level)}）"
+            else -> "你执黑 · 电脑执红（${Settings.skillLabel(controller.settings.skill_level)}）"
+        }
     }
 
     fun showNewGameConfirmDialog() {
-        val builder = MaterialAlertDialogBuilder(this)
+        val options = arrayOf(
+            "我执红（先手，电脑执黑）",
+            "我执黑（后手，电脑执红先走）",
+            "双人对弈（红黑均由人走）",
+        )
+        var picked = when {
+            !controller.isComputerPlaying -> 2
+            controller.isHumanRed() -> 0
+            else -> 1
+        }
+        MaterialAlertDialogBuilder(this)
             .setBackground(AppCompatResources.getDrawable(this, R.drawable.ui_dialog_background))
-        builder.setTitle("开始新的一局？")
-        builder.setMessage("当前棋局将被替换。准备好了，就重新落子吧。")
-
-        builder.setPositiveButton("开始新局") { dialog, which ->
-            // User clicked Yes button
-            controller.startNewGame()
-            updateGameHistory()
-            if(controller.settings.red_go_first) {
-                setStatusText("新游戏，红方先行")
-            } else {
-                setStatusText("新游戏，黑方先行")
-            }
-            // hide choice buttons
-            if(binding.choice1bt.visibility == View.VISIBLE){
-                binding.choice1bt.visibility = View.GONE;
-                binding.choice2bt.visibility = View.GONE;
-                binding.choice3bt.visibility = View.GONE;
-            }
-
-            Handler(Looper.getMainLooper()).postDelayed({
-                if(controller.isComputerPlaying && controller.isAutoPlay && !controller.settings.red_go_first){
-                    controller.computerForward()
+            .setTitle("开始新的一局")
+            .setSingleChoiceItems(options, picked) { _, which -> picked = which }
+            .setPositiveButton("开始新局") { _, _ ->
+                currentGameId = "game_${System.currentTimeMillis()}"
+                when (picked) {
+                    0 -> {
+                        controller.isComputerPlaying = true
+                        controller.settings.human_plays_red = true
+                        controller.settings.saveSettings()
+                        applyFlipState(false)
+                    }
+                    1 -> {
+                        controller.isComputerPlaying = true
+                        controller.settings.human_plays_red = false
+                        controller.settings.saveSettings()
+                        applyFlipState(true)
+                    }
+                    2 -> {
+                        controller.isComputerPlaying = false
+                    }
                 }
-            }, 1000)
-        }
+                binding.playerbt.setImageResource(if (controller.isComputerPlaying) R.drawable.computer else R.drawable.person)
+                controller.startNewGame()
+                mubuOverlay.clear()
+                updateGameHistory()
+                binding.choice1bt.visibility = View.GONE
+                binding.choice2bt.visibility = View.GONE
+                binding.choice3bt.visibility = View.GONE
+                setStatusText(if (controller.isHumanRed() || !controller.isComputerPlaying) "新局开始，红方先走" else "新局开始，你执黑，电脑执红先走…")
 
-        builder.setNegativeButton("继续对弈") { dialog, which ->
-            // User clicked No button
-            dialog.dismiss()
-        }
-
-        builder.setCancelable(true)
-        val dialog = builder.create()
-        dialog.show()
+                if (controller.isComputerPlaying && controller.isAutoPlay && controller.isComputerTurn()) {
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        if (!isFinishing && !isDestroyed && controller.isComputerTurn()) {
+                            controller.computerForward()
+                        }
+                    }, 800)
+                }
+            }
+            .setNegativeButton("继续对弈", null)
+            .show()
     }
 
     fun saveThenExit() {
         controller.close()
-        if(!isFromManual){
-            // 如果从打谱界面进入，不保存游戏状态
-            controller.saveGameStatus();
-        }
+        if (!isFromManual) controller.saveGameStatus()
         finish()
     }
 
@@ -270,222 +292,197 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
             .setBackground(AppCompatResources.getDrawable(this, R.drawable.ui_dialog_background))
         builder.setTitle("导入棋局")
         builder.setMessage("粘贴 FEN 棋局串，从这个局面开始对弈。")
-
-        // Set up the input
         val inputView = layoutInflater.inflate(R.layout.dialog_fen, null)
         val input = inputView.findViewById<EditText>(R.id.fen_input)
-
-        // get content from clipboard
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         val clip = clipboard.primaryClip
         if (clip != null && clip.itemCount > 0) {
-            val text = clip.getItemAt(0).text
-            input.setText(text)
+            input.setText(clip.getItemAt(0).text)
         }
         input.setSelection(input.text.length)
         input.setSelectAllOnFocus(true)
-
         builder.setView(inputView)
-
-        // Set up the buttons
-        builder.setPositiveButton("导入棋局", DialogInterface.OnClickListener { dialog, which ->
-            val userInput = input.text.toString()
-            controller.startFENGame(userInput)
-            // Handle the input string here
-        })
-        builder.setNegativeButton("取消", DialogInterface.OnClickListener { dialog, which ->
-            dialog.cancel()
-        })
-
+        builder.setPositiveButton("导入棋局") { _, _ ->
+            controller.startFENGame(input.text.toString())
+        }
+        builder.setNegativeButton("取消", null)
         builder.show()
     }
 
+    private fun triggerAiExplain(undoMoveZh: String = "") {
+        val fen = controller.game.currentBoard.toFENString()
+        val cached = MubuAnnotationStore.findByFen(this, fen)
+        if (cached != null && undoMoveZh.isBlank()) {
+            MubuCoachUi.showAnnotationDialog(
+                activity = this,
+                ann = cached,
+                origComment = "",
+                arrowsVisible = mubuOverlay.showArrows,
+                onToggleArrows = { mubuOverlay.showArrows = !mubuOverlay.showArrows },
+            )
+            return
+        }
+        val title = if (controller.isHumanRed()) "人机对弈(我执红)" else "人机对弈(我执黑)"
+        MubuCoachUi.requestLiveExplanation(
+            activity = this,
+            settings = controller.settings,
+            gameId = currentGameId,
+            fen = fen,
+            gameTitle = title,
+            ply = controller.game.history.size,
+            origComment = "",
+            recentMovesZh = recentMovesZh(),
+            undoMoveZh = undoMoveZh,
+        ) { ann ->
+            MubuCoachUi.showAnnotationDialog(
+                activity = this,
+                ann = ann,
+                origComment = "",
+                arrowsVisible = mubuOverlay.showArrows,
+                onToggleArrows = { mubuOverlay.showArrows = !mubuOverlay.showArrows },
+            )
+        }
+    }
+
     override fun onClick(v: View?) {
-        // handle events for all imagebuttons in activity_player.xml
-        when(v) {
+        when (v) {
+            binding.mubuFlipBt -> {
+                val next = !chessView.isFlipped
+                applyFlipState(next)
+                Toast.makeText(this, if (next) "已翻转为黑方视角" else "已翻转为红方视角", Toast.LENGTH_SHORT).show()
+            }
+            binding.mubuAiBt -> triggerAiExplain()
+            binding.mubuSandboxBt -> {
+                MubuSandboxUi.showSandboxDialog(
+                    activity = this,
+                    baseBoard = controller.game.currentBoard,
+                    pvInfos = controller.getSuggestedPVsSnapshot(),
+                    settings = controller.settings,
+                    gameId = currentGameId,
+                    gameTitle = if (controller.isHumanRed()) "对弈(我执红)" else "对弈(我执黑)",
+                    basePly = controller.game.history.size,
+                    isFlipped = chessView.isFlipped,
+                    recentMovesZh = recentMovesZh(),
+                )
+            }
+            binding.mubuNoteBt -> {
+                val ply = controller.game.history.size
+                val lastZh = controller.game.lastMoveDesc
+                MubuMemoryUi.showAddNoteDialog(
+                    activity = this,
+                    gameId = currentGameId,
+                    sourceType = "game",
+                    ply = ply,
+                    fen = controller.game.currentBoard.toFENString(),
+                    moveZh = lastZh,
+                ) { updateGameHistory() }
+            }
+            binding.mubuMemBt -> {
+                MubuMemoryUi.showMemoryManagerDialog(this, controller.settings) {
+                    updateMemoryChip()
+                    setStatusText(if (controller.settings.mubu_global_memory) "已开启全局记忆" else "已切回当局有限记忆")
+                }
+            }
             binding.playerbt -> {
                 controller.toggleComputer()
-                if(controller.isComputerPlaying){
-                    binding.playerbt.setImageResource(R.drawable.computer)
-                    setStatusText("切换为电脑执黑棋")
-                } else {
-                    binding.playerbt.setImageResource(R.drawable.person)
-                    setStatusText("切换为人工执黑棋")
+                binding.playerbt.setImageResource(if (controller.isComputerPlaying) R.drawable.computer else R.drawable.person)
+                setStatusText(if (controller.isComputerPlaying) "已切换为人机对弈" else "已切换为双人对弈")
+            }
+            binding.playerbackbt, binding.backbt -> {
+                val ok = controller.stepBack()
+                if (ok) {
+                    val undone = controller.lastUndoneRecord
+                    if (undone != null) {
+                        MubuMemoryDb.get(this).logEvent(
+                            currentGameId, "UNDO", controller.game.history.size + 1,
+                            controller.game.currentBoard.toFENString(), undone.chsString, ""
+                        )
+                        // M11: gentle undo coaching hint
+                        Toast.makeText(this, "已记录悔棋：${undone.chsString}（点「✦ AI 讲解」可复盘）", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
-            binding.playerbackbt -> {
-                controller.stepBack()
-            }
-            binding.playerforwardbt -> {
-                controller.computerForward()
-            }
+            binding.playerforwardbt -> controller.computerForward()
             binding.autoplaybt -> {
                 controller.toggleComputerAutoPlay()
-                if(controller.isAutoPlay){
-                    binding.autoplaybt.setImageResource(R.drawable.play_circle)
-                    setStatusText("开启自动走棋")
-
-                    if(controller.isBlackTurn() && controller.isComputerPlaying){
-                        // 如果电脑执黑，自动走棋
-                        controller.computerForward();
-                    }
-                } else {
-                    binding.autoplaybt.setImageResource(R.drawable.pause_circle)
-                    setStatusText("暂停自动走棋")
+                binding.autoplaybt.setImageResource(if (controller.isAutoPlay) R.drawable.play_circle else R.drawable.pause_circle)
+                setStatusText(if (controller.isAutoPlay) "已开启电脑自动应子" else "已暂停电脑自动应子")
+                if (controller.isAutoPlay && controller.isComputerTurn()) {
+                    controller.computerForward()
                 }
             }
-            binding.quickbt -> {
-                controller.stopSearchNow()
-            }
-            binding.playeraltbt -> {
-                controller.computerAskForMultiPV();
-            }
+            binding.quickbt, binding.stophelpbt -> controller.stopSearchNow()
+            binding.playeraltbt -> controller.computerAskForMultiPV()
             binding.optionbt -> {
-                // Show the dialog
                 val dialog = SettingDialogFragment()
                 dialog.setController(controller)
                 dialog.listener = this
                 dialog.setEngineInfo(controller.engineInfo)
                 dialog.show(supportFragmentManager, "CustomDialog")
             }
-            binding.newbt -> {
-                // display dialog to ask users for confirmation
-                showNewGameConfirmDialog()
-            }
-            binding.backbt -> {
-                controller.stepBack()
-            }
-            binding.importbt -> {
-                showInputFENDialog()
-            }
+            binding.newbt -> showNewGameConfirmDialog()
+            binding.importbt -> showInputFENDialog()
             binding.exportbt -> {
                 val fenString = controller.game.currentBoard.toFENString()
-                // copy to clipboard
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = android.content.ClipData.newPlainText("FEN", fenString)
-                clipboard.setPrimaryClip(clip)
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FEN", fenString))
                 setStatusText("FEN串已复制到剪贴板")
-                Log.d("GameActivity", "fenString: $fenString")
             }
             binding.helpbt -> {
-                setStatusText("正在搜索建议着法...")
-                controller.playerAskForHelp();
-            }
-            binding.stophelpbt -> {
-                controller.stopSearchNow()
+                setStatusText("正在计算 3 路推荐变化…")
+                controller.playerAskForHelp()
             }
             binding.trendsbt -> {
-                // get image resource of trends button
                 controller.toggleShowTrends()
-                val imageResource = if(controller.isShowTrends) R.drawable.trend else R.drawable.history
-                binding.trendsbt.setImageResource(imageResource)
-
-                if(controller.isShowTrends){
-                    setStatusText("显示评估趋势图")
-                    binding.trendchart.visibility = View.VISIBLE
-                    binding.historyscroll.visibility = View.GONE
-                } else {
-                    setStatusText("显示走法历史")
-                    binding.trendchart.visibility = View.GONE
-                    binding.historyscroll.visibility = View.VISIBLE
-                }
-
+                binding.trendsbt.setImageResource(if (controller.isShowTrends) R.drawable.trend else R.drawable.history)
                 updateGameHistory()
             }
-            binding.exitbt -> {
-                saveThenExit();
-            }
-            binding.choice1bt -> {
-                setStatusText("选择着数1")
-                binding.choice1bt.visibility = View.GONE;
-                binding.choice2bt.visibility = View.GONE;
-                binding.choice3bt.visibility = View.GONE;
-                controller.selectMultiPV(0)
-            }
-            binding.choice2bt -> {
-                setStatusText("选择着数2")
-                binding.choice1bt.visibility = View.GONE;
-                binding.choice2bt.visibility = View.GONE;
-                binding.choice3bt.visibility = View.GONE;
-                controller.selectMultiPV(1)
-            }
-            binding.choice3bt -> {
-                setStatusText("选择着数3")
-                binding.choice1bt.visibility = View.GONE;
-                binding.choice2bt.visibility = View.GONE;
-                binding.choice3bt.visibility = View.GONE;
-                controller.selectMultiPV(2)
-            }
+            binding.exitbt -> saveThenExit()
+            binding.choice1bt -> { hideChoices(); controller.selectMultiPV(0) }
+            binding.choice2bt -> { hideChoices(); controller.selectMultiPV(1) }
+            binding.choice3bt -> { hideChoices(); controller.selectMultiPV(2) }
         }
+    }
 
+    private fun hideChoices() {
+        binding.choice1bt.visibility = View.GONE
+        binding.choice2bt.visibility = View.GONE
+        binding.choice3bt.visibility = View.GONE
     }
 
     override fun onGameEvent(status: GameStatus?, message: String?) {
-        Log.d(  "PlayActivity", "onGameEvent: $status, $message")
-        when(status) {
-            GameStatus.ILLEGAL -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.illegal();
-            }
+        when (status) {
+            GameStatus.ILLEGAL -> { message?.let { setStatusText(it) }; soundPlayer.illegal() }
             GameStatus.MOVE -> {
                 message?.let { setStatusText(it) }
-                soundPlayer.move();
-
-                if(binding.choice1bt.visibility == View.VISIBLE){
-                    binding.choice1bt.visibility = View.GONE;
-                    binding.choice2bt.visibility = View.GONE;
-                    binding.choice3bt.visibility = View.GONE;
+                soundPlayer.move()
+                hideChoices()
+                val last = controller.game.lastMoveDesc
+                if (last.isNotBlank() && !message.orEmpty().startsWith("已悔棋")) {
+                    MubuMemoryDb.get(this).logEvent(
+                        currentGameId, "MOVE", controller.game.history.size,
+                        controller.game.currentBoard.toFENString(), last, ""
+                    )
                 }
             }
-            GameStatus.CAPTURE -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.capture()
-            }
-            GameStatus.CHECK -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.check()
-            }
-            GameStatus.CHECKMATE -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.checkmate()
-            }
-            GameStatus.SELECT -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.select()
-            }
-            GameStatus.WIN -> message?.let { setStatusText(it) }
-            GameStatus.LOSE -> message?.let { setStatusText(it) }
-            GameStatus.DRAW -> message?.let { setStatusText(it) }
-            GameStatus.ENGINE -> message?.let { setStatusText(it) }
-            null -> TODO()
+            GameStatus.CAPTURE -> { message?.let { setStatusText(it) }; soundPlayer.capture() }
+            GameStatus.CHECK -> { message?.let { setStatusText(it) }; soundPlayer.check() }
+            GameStatus.CHECKMATE -> { message?.let { setStatusText(it) }; soundPlayer.checkmate() }
+            GameStatus.SELECT -> { message?.let { setStatusText(it) }; soundPlayer.select() }
+            GameStatus.WIN, GameStatus.LOSE, GameStatus.DRAW, GameStatus.ENGINE -> message?.let { setStatusText(it) }
+            null -> return
             GameStatus.MULTIPV -> {
-                // show message
                 message?.let { setStatusText(it) }
-
-                // show choice buttons
-                if(binding.choice1bt.visibility == View.GONE){
-                    binding.choice1bt.visibility = View.VISIBLE;
-                    if(controller.getMultiPVSize() >= 2){
-                        binding.choice2bt.visibility = View.VISIBLE;
-                    }
-                    if(controller.getMultiPVSize() >= 3){
-                        binding.choice3bt.visibility = View.VISIBLE;
-                    }
-                }
-
+                binding.choice1bt.visibility = View.VISIBLE
+                if (controller.getMultiPVSize() >= 2) binding.choice2bt.visibility = View.VISIBLE
+                if (controller.getMultiPVSize() >= 3) binding.choice3bt.visibility = View.VISIBLE
                 soundPlayer.ready()
             }
-            GameStatus.UPDATEUI -> {
-                message?.let { setStatusText(message) }
-                // do nothing here
-            }
+            GameStatus.UPDATEUI -> message?.let { setStatusText(it) }
         }
-
-        // update history table
         updateGameHistory()
     }
 
-    // create fun to handle onbackpressed
     override fun onDestroy() {
         if (::controller.isInitialized) controller.close()
         if (::soundPlayer.isInitialized) soundPlayer.release()
@@ -493,22 +490,20 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
     }
 
     override fun onGameEvent(event: GameStatus?) {
-        onGameEvent(event, null);
+        onGameEvent(event, null)
     }
 
     override fun runOnUIThread(runnable: Runnable?) {
-        runOnUiThread {
+        runOnUIThread {
             if (!isFinishing && !isDestroyed) runnable?.run()
         }
     }
 
     override fun onDialogPositiveClick() {
-        // save setting values to variables in settings
-        Log.d("GameActivity", "onDialogPositiveClick" + controller.settings.toString())
+        updateMemoryChip()
+        applyFlipState(!controller.isHumanRed() && controller.isComputerPlaying)
+        setStatusText("设置已保存")
     }
 
-    override fun onDialogNegativeClick() {
-        // do nothing
-    }
-
+    override fun onDialogNegativeClick() {}
 }

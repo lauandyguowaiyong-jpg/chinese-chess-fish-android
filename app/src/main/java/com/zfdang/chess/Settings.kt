@@ -10,6 +10,26 @@ class Settings(private val context: Context) {
 
     companion object {
         private const val FILE_NAME = "settings.ini"
+        const val SKILL_BEGINNER = 0
+        const val SKILL_INTERMEDIATE = 1
+        const val SKILL_ADVANCED = 2
+        const val SKILL_MASTER = 3
+
+        fun depthForSkill(level: Int): Int = when (level) {
+            SKILL_BEGINNER -> 6
+            SKILL_INTERMEDIATE -> 12
+            SKILL_ADVANCED -> 18
+            SKILL_MASTER -> 26
+            else -> 12
+        }
+
+        fun skillLabel(level: Int): String = when (level) {
+            SKILL_BEGINNER -> "入门"
+            SKILL_INTERMEDIATE -> "进阶"
+            SKILL_ADVANCED -> "高手"
+            SKILL_MASTER -> "大师"
+            else -> "进阶"
+        }
     }
 
     private val openbook_key: String = "openbook"
@@ -39,26 +59,39 @@ class Settings(private val context: Context) {
     private val random_move_key: String = "random_move"
     var random_move = false
 
+    // M8: explicit player side & simplified skill preset
+    private val human_plays_red_key: String = "human_plays_red"
+    var human_plays_red = true
+
+    private val skill_level_key: String = "skill_level"
+    var skill_level = SKILL_INTERMEDIATE
+
+    // M10: AI memory mode (false = 有限记忆/仅当局, true = 全局记忆/跨局教练)
+    private val global_memory_key: String = "mubu_global_memory"
+    var mubu_global_memory = false
+
     init {
         loadSettings()
 
-        // create variables for settings
         openbook = getBoolean(openbook_key, true)
         sound_effect = getBoolean(sound_effect_key, true)
         history_moves = getInt(history_moves_key, 2)
         go_depth = getBoolean(go_depth_key, true)
-        go_depth_value = getInt(go_depth_value_key, 20)
+        go_depth_value = getInt(go_depth_value_key, 12)
         go_time = getBoolean(go_time_key, false)
         go_time_value = getInt(go_time_value_key, 3000)
         go_infinite = getBoolean(go_infinite_key, false)
         red_go_first = getBoolean(red_go_first_key, true)
         hash_size = getInt(hash_size_key, 256)
         random_move = getBoolean(random_move_key, false)
+        human_plays_red = getBoolean(human_plays_red_key, true)
+        skill_level = getInt(skill_level_key, SKILL_INTERMEDIATE)
+        mubu_global_memory = getBoolean(global_memory_key, false)
     }
 
     private fun loadSettings() {
         try {
-            context.openFileInput(Settings.Companion.FILE_NAME).use { fis ->
+            context.openFileInput(FILE_NAME).use { fis ->
                 properties.load(fis)
             }
         } catch (e: IOException) {
@@ -66,9 +99,7 @@ class Settings(private val context: Context) {
         }
     }
 
-
     fun saveSettings() {
-        // save variables for settings
         setBoolean(openbook_key, openbook)
         setBoolean(sound_effect_key, sound_effect)
         setInt(history_moves_key, history_moves)
@@ -80,10 +111,12 @@ class Settings(private val context: Context) {
         setBoolean(red_go_first_key, red_go_first)
         setInt(hash_size_key, hash_size)
         setBoolean(random_move_key, random_move)
+        setBoolean(human_plays_red_key, human_plays_red)
+        setInt(skill_level_key, skill_level)
+        setBoolean(global_memory_key, mubu_global_memory)
 
-        // save to file
         try {
-            context.openFileOutput(Settings.Companion.FILE_NAME, Context.MODE_PRIVATE).use { fos ->
+            context.openFileOutput(FILE_NAME, Context.MODE_PRIVATE).use { fos ->
                 properties.store(fos, null)
             }
         } catch (e: IOException) {
@@ -130,6 +163,4 @@ class Settings(private val context: Context) {
     fun setBoolean(key: String?, value: Boolean) {
         properties.setProperty(key, value.toString())
     }
-
-
 }

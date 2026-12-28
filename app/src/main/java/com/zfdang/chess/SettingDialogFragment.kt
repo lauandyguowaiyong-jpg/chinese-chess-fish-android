@@ -4,14 +4,17 @@ import android.app.Dialog
 import android.os.Bundle
 import android.view.View
 import android.widget.CompoundButton
+import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.SeekBar
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.fragment.app.DialogFragment
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zfdang.chess.controllers.GameController
-import com.zfdang.chess.openbook.BHDatabase
+import com.zfdang.chess.mubu.MubuCoachUi
+import com.zfdang.chess.mubu.MubuMemoryUi
 
 class SettingDialogFragment : DialogFragment() {
     interface SettingDialogListener {
@@ -21,7 +24,7 @@ class SettingDialogFragment : DialogFragment() {
 
     private lateinit var settings: Settings
     private lateinit var controller: GameController
-    private lateinit var engineInfo: String
+    private var engineInfo: String = "Pikafish"
     var listener: SettingDialogListener? = null
 
     fun setController(controller: GameController) {
@@ -29,8 +32,8 @@ class SettingDialogFragment : DialogFragment() {
         this.settings = controller.settings
     }
 
-    fun setEngineInfo(info: String) {
-        engineInfo = info
+    fun setEngineInfo(info: String?) {
+        engineInfo = info?.takeIf { it.isNotBlank() } ?: "Pikafish"
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -39,23 +42,26 @@ class SettingDialogFragment : DialogFragment() {
         val inflater = android.view.LayoutInflater.from(builder.context)
         val view: View = inflater.inflate(R.layout.setting_dialog, null)
 
-        // bind all items in setting_dialog.xml
         val engineInfoTV = view.findViewById<TextView>(R.id.textView_engine_info)
-        // limit the length of engineInfo
-        if (engineInfo.length > 22) {
-            engineInfoTV.text = "引擎: " + engineInfo.substring(0, 22) + ".."
-        } else {
-            engineInfoTV.text = "引擎: " + engineInfo
-        }
+        engineInfoTV.text = "底层引擎：" + if (engineInfo.length > 24) engineInfo.substring(0, 24) + "…" else engineInfo
 
-        val booleanOpenbook = view.findViewById<CompoundButton>(R.id.boolean_openbook)
-        val textviewOpenbook = view.findViewById<TextView>(R.id.textViewOpenBook)
-        textviewOpenbook.text = "(" + BHDatabase.OPENBOOK_NAME + ")"
+        val radioHumanRed = view.findViewById<RadioButton>(R.id.radio_human_red)
+        val radioHumanBlack = view.findViewById<RadioButton>(R.id.radio_human_black)
+
+        val skillRadios = listOf<RadioButton>(
+            view.findViewById(R.id.radio_skill_0),
+            view.findViewById(R.id.radio_skill_1),
+            view.findViewById(R.id.radio_skill_2),
+            view.findViewById(R.id.radio_skill_3),
+        )
 
         val booleanSound = view.findViewById<CompoundButton>(R.id.boolean_sound)
-
         val historyInput = view.findViewById<SeekBar>(R.id.seekbar_history)
         val historyText = view.findViewById<TextView>(R.id.textview_history)
+        val booleanGlobalMem = view.findViewById<CompoundButton>(R.id.boolean_global_memory)
+
+        val booleanOpenbook = view.findViewById<CompoundButton>(R.id.boolean_openbook)
+        val randomMove = view.findViewById<CompoundButton>(R.id.boolean_randommove)
 
         val radioDepth = view.findViewById<RadioButton>(R.id.radioButton_depth)
         val depthInput = view.findViewById<SeekBar>(R.id.seekBar_depth)
@@ -67,114 +73,101 @@ class SettingDialogFragment : DialogFragment() {
 
         val radioInfinite = view.findViewById<RadioButton>(R.id.radioButton_infinite)
 
-        val redgoFirst = view.findViewById<CompoundButton>(R.id.boolean_redgofirst)
-
-        val randomMove = view.findViewById<CompoundButton>(R.id.boolean_randommove)
-
         val seekbarHash = view.findViewById<SeekBar>(R.id.seekbar_hash)
         val textviewHash = view.findViewById<TextView>(R.id.textview_hash)
 
-        // set the initial values
-        if (this.settings != null) {
-            booleanOpenbook.isChecked = this.settings.openbook
-            booleanSound.isChecked = this.settings.sound_effect
-            historyInput.progress = this.settings.history_moves
-            historyText.text = this.settings.history_moves.toString()
+        val btnToggleExpert = view.findViewById<MaterialButton>(R.id.btn_toggle_expert)
+        val expertSection = view.findViewById<LinearLayout>(R.id.expert_section)
+        val btnApiCfg = view.findViewById<MaterialButton>(R.id.btn_mubu_api_cfg)
+        val btnMemMgr = view.findViewById<MaterialButton>(R.id.btn_mubu_memory_mgr)
 
-            depthInput.progress = this.settings.go_depth_value
-            depthText.text = this.settings.go_depth_value.toString()
-            timeInput.progress = this.settings.go_time_value
-            timeText.text = this.settings.go_time_value.toString()
-            if (this.settings.go_depth) {
-                radioDepth.isChecked = true
-            } else if (this.settings.go_time) {
-                radioTime.isChecked = true
-            } else if (this.settings.go_infinite) {
-                radioInfinite.isChecked = true
-            }
-            redgoFirst.isChecked = this.settings.red_go_first
-            seekbarHash.progress = this.settings.hash_size
-            textviewHash.text = this.settings.hash_size.toString()
-            randomMove.isChecked = this.settings.random_move
+        // Load current settings
+        if (settings.human_plays_red) radioHumanRed.isChecked = true else radioHumanBlack.isChecked = true
+        skillRadios.getOrNull(settings.skill_level.coerceIn(0, 3))?.isChecked = true
+
+        booleanSound.isChecked = settings.sound_effect
+        historyInput.progress = settings.history_moves.coerceIn(0, 6)
+        historyText.text = historyInput.progress.toString()
+        booleanGlobalMem.isChecked = settings.mubu_global_memory
+
+        booleanOpenbook.isChecked = settings.openbook
+        randomMove.isChecked = settings.random_move
+
+        depthInput.progress = settings.go_depth_value.coerceIn(4, 40)
+        depthText.text = depthInput.progress.toString()
+        val secValue = (settings.go_time_value / 1000).coerceIn(1, 20)
+        timeInput.progress = secValue
+        timeText.text = "$secValue 秒"
+
+        when {
+            settings.go_time -> radioTime.isChecked = true
+            settings.go_infinite -> radioInfinite.isChecked = true
+            else -> radioDepth.isChecked = true
         }
 
-        historyInput.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                historyText.text = "$progress"
-            }
+        seekbarHash.progress = settings.hash_size.coerceIn(64, 512)
+        textviewHash.text = seekbarHash.progress.toString()
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                // Do something
+        // Selecting a skill preset automatically updates depth & selects depth mode
+        skillRadios.forEachIndexed { idx, rb ->
+            rb.setOnClickListener {
+                val mappedDepth = Settings.depthForSkill(idx)
+                depthInput.progress = mappedDepth
+                depthText.text = mappedDepth.toString()
+                radioDepth.isChecked = true
             }
+        }
 
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                // Do something
-            }
-        })
-        depthInput.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                depthText.text = "$progress"
-            }
+        historyInput.setOnSeekBarChangeListener(simpleSeek { historyText.text = "$it" })
+        depthInput.setOnSeekBarChangeListener(simpleSeek { depthText.text = "$it" })
+        timeInput.setOnSeekBarChangeListener(simpleSeek { timeText.text = "$it 秒" })
+        seekbarHash.setOnSeekBarChangeListener(simpleSeek { textviewHash.text = "$it" })
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                // Do something
-            }
+        btnToggleExpert.setOnClickListener {
+            val show = expertSection.visibility != View.VISIBLE
+            expertSection.visibility = if (show) View.VISIBLE else View.GONE
+            btnToggleExpert.text = if (show) "▾ 收起专家与进阶设置" else "▸ 展开专家与进阶设置"
+        }
 
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                // Do something
-            }
-        })
-        timeInput.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                timeText.text = "$progress"
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                // Do something
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                // Do something
-            }
-        })
-        seekbarHash.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                textviewHash.text = "$progress"
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                // Do something
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                // Do something
-            }
-        })
-
+        btnApiCfg.setOnClickListener {
+            activity?.let { MubuCoachUi.showApiSettingsDialog(it) }
+        }
+        btnMemMgr.setOnClickListener {
+            activity?.let { MubuMemoryUi.showMemoryManagerDialog(it, settings) }
+        }
 
         builder.setView(view)
-            .setTitle("对弈设置")
-            .setPositiveButton("保存设置") { dialog, id ->
-                settings.openbook = booleanOpenbook.isChecked
+            .setTitle("对弈与 AI 教练设置")
+            .setPositiveButton("保存设置") { _, _ ->
+                settings.human_plays_red = radioHumanRed.isChecked
+                val pickedSkill = skillRadios.indexOfFirst { it.isChecked }.takeIf { it >= 0 } ?: Settings.SKILL_INTERMEDIATE
+                settings.skill_level = pickedSkill
                 settings.sound_effect = booleanSound.isChecked
                 settings.history_moves = historyInput.progress
+                settings.mubu_global_memory = booleanGlobalMem.isChecked
+                settings.openbook = booleanOpenbook.isChecked
+                settings.random_move = randomMove.isChecked
                 settings.go_depth = radioDepth.isChecked
                 settings.go_depth_value = depthInput.progress
                 settings.go_time = radioTime.isChecked
-                settings.go_time_value = timeInput.progress
+                settings.go_time_value = timeInput.progress * 1000
                 settings.go_infinite = radioInfinite.isChecked
-                settings.red_go_first = redgoFirst.isChecked
                 settings.hash_size = seekbarHash.progress
-                settings.random_move = randomMove.isChecked
                 settings.saveSettings()
                 controller.applyEngineSetting()
                 listener?.onDialogPositiveClick()
             }
-            .setNegativeButton("取消") { dialog, id ->
+            .setNegativeButton("取消") { dialog, _ ->
                 listener?.onDialogNegativeClick()
                 dialog.cancel()
             }
 
         return builder.create()
+    }
+
+    private fun simpleSeek(onChange: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) = onChange(progress)
+        override fun onStartTrackingTouch(seekBar: SeekBar) {}
+        override fun onStopTrackingTouch(seekBar: SeekBar) {}
     }
 }
