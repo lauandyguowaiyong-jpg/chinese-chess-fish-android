@@ -56,9 +56,17 @@ class MubuSandboxView(context: Context) : View(context) {
     private var padY = 24f
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = (w * 10f / 9f).toInt()
-        setMeasuredDimension(w, h)
+        val availW = MeasureSpec.getSize(widthMeasureSpec)
+        val hMode = MeasureSpec.getMode(heightMeasureSpec)
+        val availH = MeasureSpec.getSize(heightMeasureSpec)
+        val idealH = (availW * 10f / 9f).toInt()
+        val finalH = when (hMode) {
+            MeasureSpec.EXACTLY -> availH
+            MeasureSpec.AT_MOST -> minOf(idealH, availH)
+            else -> idealH
+        }
+        val finalW = if (finalH < idealH && finalH > 0) (finalH * 9f / 10f).toInt() else availW
+        setMeasuredDimension(finalW, finalH)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
