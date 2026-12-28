@@ -429,7 +429,7 @@ public class GameController implements EngineListener, SearchListener {
             return;
         }
 
-        lastPlayedFenBefore = game.currentBoard.toFENString();
+        lastPlayedFenBefore = game.currentBoard != null ? game.currentBoard.toFENString() : "";
         game.movePiece();
         toggleTurn();
         GameStatus status = game.updateGameStatus();
@@ -440,7 +440,7 @@ public class GameController implements EngineListener, SearchListener {
             return;
         } else if (status == GameStatus.CHECK) {
             gui.onGameEvent(GameStatus.CHECK, "将军！");
-        } else if (pvinfo != null) {
+        } else if (pvinfo != null && pvinfo.pv != null && pvinfo.pv.size() > 1) {
             Board b = new Board(game.currentBoard);
             ArrayList<Move> moves = pvinfo.pv;
             StringBuilder desc = new StringBuilder("预计后续：");
@@ -509,13 +509,16 @@ public class GameController implements EngineListener, SearchListener {
         } else if (state == ControllerState.WAITING_FOR_ENGINE_BESTMV) {
             state = bestMoveTurnState;
             List<PvInfo> snapshot = multiPVs;
-            if (settings.getRandom_move() && !snapshot.isEmpty() && game.currentBoard.rounds <= random_before_max_rounds) {
+            if (settings != null && settings.getRandom_move() && !snapshot.isEmpty() && game.currentBoard.rounds <= random_before_max_rounds) {
                 int idx = (int) (Math.random() * snapshot.size());
-                String randomMove = snapshot.get(idx).pv.get(0).getUCCIString();
-                gui.runOnUIThread(() -> computerMovePiece(randomMove));
-            } else {
-                gui.runOnUIThread(() -> computerMovePiece(bestMove));
+                PvInfo picked = snapshot.get(idx);
+                if (picked != null && picked.pv != null && !picked.pv.isEmpty()) {
+                    String randomMove = picked.pv.get(0).getUCCIString();
+                    gui.runOnUIThread(() -> computerMovePiece(randomMove));
+                    return;
+                }
             }
+            gui.runOnUIThread(() -> computerMovePiece(bestMove));
         }
     }
 
@@ -523,14 +526,19 @@ public class GameController implements EngineListener, SearchListener {
     public void notifyEvalResult(int searchId, float eval) {
         if (closed) return;
         Board evaluated = evalBoard;
+        ControllerState restore = preEvalState;
+        if (restore != null) state = restore;
         gui.runOnUIThread(() -> {
             if (closed) return;
             if (evaluated != null) evaluated.score = eval;
             gui.onGameEvent(GameStatus.UPDATEUI);
         });
-        state = preEvalState;
         if (isAutoPlay && isComputerTurn()) {
-            mainHandler.postDelayed(this::computerForward, 450);
+            mainHandler.postDelayed(() -> {
+                if (!closed && isAutoPlay && isComputerTurn()) {
+                    computerForward();
+                }
+            }, 450);
         }
     }
 
