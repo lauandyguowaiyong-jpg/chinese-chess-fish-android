@@ -33,15 +33,16 @@ public class PvInfo {
         this.pv = pv;
     }
 
+    public int getDepth() { return depth; }
+    public int getScore() { return score; }
+    public boolean isMate() { return isMate; }
+
     public String toString() {
         String result = "depth=" + depth + ", score=" + score + ", pv:{";
-        // show info in pv
-        for(int i = 0; i < pv.size(); i++) {
-            result +=  pv.get(i).getUCCIString() + ",";
+        for (int i = 0; i < pv.size(); i++) {
+            result += pv.get(i).getUCCIString() + ",";
         }
         result += "}";
-
         return result;
     }
-
 }
