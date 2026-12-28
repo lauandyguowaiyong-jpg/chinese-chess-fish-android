@@ -14,11 +14,11 @@ data class MubuApiConfig(
     val apiKey: String = "",
     val model: String = DEFAULT_MODEL,
 ) {
-    val isConfigured: Boolean get() = apiKey.isNotBlank()
+    val isConfigured: Boolean get() = baseUrl.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank()
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://ai.api.tm/v1"
-        const val DEFAULT_MODEL = "deepseek-flash-economy"
+        const val DEFAULT_BASE_URL = ""
+        const val DEFAULT_MODEL = ""
         private const val PREF_NAME = "mubu_api_prefs"
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_API_KEY = "api_key"
@@ -27,9 +27,9 @@ data class MubuApiConfig(
         fun load(context: Context): MubuApiConfig {
             val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             return MubuApiConfig(
-                baseUrl = sp.getString(KEY_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL,
+                baseUrl = sp.getString(KEY_BASE_URL, "") ?: "",
                 apiKey = sp.getString(KEY_API_KEY, "") ?: "",
-                model = sp.getString(KEY_MODEL, DEFAULT_MODEL) ?: DEFAULT_MODEL,
+                model = sp.getString(KEY_MODEL, "") ?: "",
             )
         }
 
@@ -67,7 +67,7 @@ object MubuCoachClient {
         globalMemoryUsed: Boolean = false,
     ): MubuAnnotation {
         val cfg = MubuApiConfig.load(context)
-        require(cfg.isConfigured) { "请先在「API Key 设置」中填入 API Key" }
+        require(cfg.isConfigured) { "请先在「API Key 设置」中填写端点地址、模型名称和 API Key" }
 
         val sideZh = if (fen.trim().split(Regex("\\s+")).getOrNull(1) == "b") "黑方" else "红方"
         val sysPrompt = "你是严谨、通俗的中国象棋私人教练。请简洁思考，不要冗长推演，直接输出合法 JSON 对象，不要包含 Markdown 代码块。"
