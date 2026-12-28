@@ -65,6 +65,13 @@ public class GameController implements EngineListener, SearchListener {
     public volatile Game.HistoryRecord lastUndoneRecord = null;
     public volatile String lastPlayedFenBefore = "";
 
+    // v2.3: in-sandbox live Pikafish MultiPV analysis
+    public interface SandboxPvCallback {
+        void onResult(List<PvInfo> pvs);
+    }
+    private volatile SandboxPvCallback sandboxPvCallback = null;
+    private volatile ControllerState preSandboxState = null;
+
     public void close() {
         synchronized (pvLock) {
             closed = true;
@@ -90,6 +97,7 @@ public class GameController implements EngineListener, SearchListener {
         WAITING_FOR_ENGINE_BESTMV,// 电脑搜索最佳着法（支持红或黑）
         WAITING_FOR_ENGINE_MULTIPV,
         WAITING_FOR_EVAL,
+        WAITING_FOR_SANDBOX_MULTIPV,
         MANUAL_MODE,
     }
 
@@ -267,7 +275,34 @@ public class GameController implements EngineListener, SearchListener {
     }
 
     public synchronized void playerAskForHelp() {
-        if (state == ControllerState.WAITING_FOR_USER_MULTIPV) {
+        if (state == ControllerState.WAITING_FOR_SANDBOX_MULTIPV) {
+            ControllerState restore = preSandboxState;
+            SandboxPvCallback cb = sandboxPvCallback;
+            sandboxPvCallback = null;
+            preSandboxState = null;
+            if (restore != null) {
+                state = restore;
+            } else if (game != null && game.currentBoard != null) {
+                state = game.currentBoard.bRedGo ? ControllerState.WAITING_FOR_USER : ControllerState.WAITING_FOR_ENGINE;
+            }
+            List<PvInfo> snapshot = multiPVs;
+            if (snapshot == null || snapshot.isEmpty()) {
+                ArrayList<Move> moves = new ArrayList<>();
+                Move fallback = new Move(new Board());
+                if (bestMove != null && fallback.fromUCCIString(bestMove)) {
+                    moves.add(fallback);
+                    snapshot = Collections.singletonList(new PvInfo(0, 0, 0, 0, 0, 0, 0, 0, false, false, false, moves));
+                } else {
+                    snapshot = Collections.emptyList();
+                }
+            }
+            final List<PvInfo> finalSnapshot = new ArrayList<>(snapshot);
+            if (cb != null) {
+                gui.runOnUIThread(() -> {
+                    if (!closed) cb.onResult(finalSnapshot);
+                });
+            }
+        } else if (state == ControllerState.WAITING_FOR_USER_MULTIPV) {
             gui.onGameEvent(GameStatus.ILLEGAL, "正在分析推荐走法，请稍候...");
             return;
         }
@@ -280,6 +315,45 @@ public class GameController implements EngineListener, SearchListener {
         state = ControllerState.WAITING_FOR_USER_MULTIPV;
         multiPVs = Collections.emptyList();
         queueSearch(3);
+    }
+
+    public synchronized void analyzeBoardMultiPV(Board targetBoard, int numPV, SandboxPvCallback callback) {
+        if (closed || player == null || targetBoard == null || callback == null) return;
+        if (state == ControllerState.WAITING_FOR_ENGINE_BESTMV || state == ControllerState.WAITING_FOR_USER_MULTIPV || state == ControllerState.WAITING_FOR_ENGINE_MULTIPV) {
+            player.stopSearch();
+        }
+        if (state == ControllerState.WAITING_FOR_EVAL) {
+            preSandboxState = preEvalState != null ? preEvalState : (game != null && game.currentBoard != null && game.currentBoard.bRedGo ? ControllerState.WAITING_FOR_USER : ControllerState.WAITING_FOR_ENGINE);
+        } else if (state != ControllerState.WAITING_FOR_SANDBOX_MULTIPV) {
+            preSandboxState = state;
+        }
+        sandboxPvCallback = callback;
+        state = ControllerState.WAITING_FOR_SANDBOX_MULTIPV;
+        multiPVs = Collections.emptyList();
+        Board copy = new Board(targetBoard);
+        SearchRequest sr = SearchRequest.searchRequest(
+                searchId++,
+                copy,
+                new ArrayList<>(),
+                new Board(copy),
+                null,
+                false,
+                engineName,
+                Math.max(1, Math.min(3, numPV)));
+        player.queueSearchRequest(sr);
+    }
+
+    public synchronized void cancelSandboxAnalysis() {
+        if (state == ControllerState.WAITING_FOR_SANDBOX_MULTIPV) {
+            sandboxPvCallback = null;
+            if (player != null) player.stopSearch();
+            if (preSandboxState != null) {
+                state = preSandboxState;
+                preSandboxState = null;
+            } else if (game != null && game.currentBoard != null) {
+                state = game.currentBoard.bRedGo ? ControllerState.WAITING_FOR_USER : ControllerState.WAITING_FOR_ENGINE;
+            }
+        }
     }
 
     private void queueSearch(int numPV) {
@@ -500,7 +574,34 @@ public class GameController implements EngineListener, SearchListener {
         if (closed) return;
         searchEndTime = System.currentTimeMillis();
 
-        if (state == ControllerState.WAITING_FOR_USER_MULTIPV) {
+        if (state == ControllerState.WAITING_FOR_SANDBOX_MULTIPV) {
+            ControllerState restore = preSandboxState;
+            SandboxPvCallback cb = sandboxPvCallback;
+            sandboxPvCallback = null;
+            preSandboxState = null;
+            if (restore != null) {
+                state = restore;
+            } else if (game != null && game.currentBoard != null) {
+                state = game.currentBoard.bRedGo ? ControllerState.WAITING_FOR_USER : ControllerState.WAITING_FOR_ENGINE;
+            }
+            List<PvInfo> snapshot = multiPVs;
+            if (snapshot == null || snapshot.isEmpty()) {
+                ArrayList<Move> moves = new ArrayList<>();
+                Move fallback = new Move(new Board());
+                if (bestMove != null && fallback.fromUCCIString(bestMove)) {
+                    moves.add(fallback);
+                    snapshot = Collections.singletonList(new PvInfo(0, 0, 0, 0, 0, 0, 0, 0, false, false, false, moves));
+                } else {
+                    snapshot = Collections.emptyList();
+                }
+            }
+            final List<PvInfo> finalSnapshot = new ArrayList<>(snapshot);
+            if (cb != null) {
+                gui.runOnUIThread(() -> {
+                    if (!closed) cb.onResult(finalSnapshot);
+                });
+            }
+        } else if (state == ControllerState.WAITING_FOR_USER_MULTIPV) {
             state = bestMoveTurnState;
             gui.runOnUIThread(() -> processMultiPVInfos(bestMove));
         } else if (state == ControllerState.WAITING_FOR_ENGINE_MULTIPV) {
