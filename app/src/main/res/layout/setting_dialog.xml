@@ -9,105 +9,136 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="24dp"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="8dp"
         android:paddingBottom="16dp">
-        <TextView
-            android:id="@+id/textView_engine_info"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="引擎"
-            android:textSize="12sp"
-            android:textColor="@color/ui_muted"
-            android:layout_marginBottom="4dp" />
+
+        <!-- 执子选择 -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="对弈偏好"
+            android:text="默认执子（新局生效）"
             android:textSize="13sp"
             android:textColor="@color/ui_ink"
             android:textStyle="bold"
-            android:layout_marginTop="20dp"
-            android:layout_marginBottom="8dp" />
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            android:id="@+id/boolean_openbook"
+            android:layout_marginBottom="4dp" />
+        <RadioGroup
+            android:id="@+id/radioGroup_side"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="使用开局库"
-            android:textSize="14sp"
-            android:textColor="@color/ui_ink"
-            app:useMaterialThemeColors="false"
-                app:thumbTint="@color/ui_switch_thumb"
-                app:trackTint="@color/ui_switch_track" />
+            android:orientation="horizontal">
+            <RadioButton
+                android:id="@+id/radio_human_red"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="我执红（先手）"
+                android:textSize="13sp"
+                android:textColor="@color/ui_ink"
+                android:buttonTint="@color/ui_red" />
+            <RadioButton
+                android:id="@+id/radio_human_black"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="我执黑（后手）"
+                android:textSize="13sp"
+                android:textColor="@color/ui_ink"
+                android:buttonTint="@color/ui_red" />
+        </RadioGroup>
+
+        <!-- 电脑棋力（大众化四档） -->
         <TextView
-            android:id="@+id/textViewOpenBook"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="当前开局库"
-            android:textSize="12sp"
+            android:text="电脑棋力"
+            android:textSize="13sp"
+            android:textColor="@color/ui_ink"
+            android:textStyle="bold"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="2dp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="决定电脑有多强、反应有多快"
+            android:textSize="11sp"
             android:textColor="@color/ui_muted"
-            android:paddingStart="4dp" />
+            android:layout_marginBottom="4dp" />
+        <RadioGroup
+            android:id="@+id/radioGroup_skill"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <RadioButton
+                android:id="@+id/radio_skill_0"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="入门"
+                android:textSize="13sp"
+                android:textColor="@color/ui_ink"
+                android:buttonTint="@color/ui_red" />
+            <RadioButton
+                android:id="@+id/radio_skill_1"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="进阶"
+                android:textSize="13sp"
+                android:textColor="@color/ui_ink"
+                android:buttonTint="@color/ui_red" />
+            <RadioButton
+                android:id="@+id/radio_skill_2"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="高手"
+                android:textSize="13sp"
+                android:textColor="@color/ui_ink"
+                android:buttonTint="@color/ui_red" />
+            <RadioButton
+                android:id="@+id/radio_skill_3"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="大师"
+                android:textSize="13sp"
+                android:textColor="@color/ui_ink"
+                android:buttonTint="@color/ui_red" />
+        </RadioGroup>
+
+        <!-- 基础偏好 -->
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/boolean_sound"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp"
-            android:text="棋子音效"
+            android:layout_marginTop="8dp"
+            android:text="落子音效"
             android:textSize="14sp"
             android:textColor="@color/ui_ink"
             app:useMaterialThemeColors="false"
-                app:thumbTint="@color/ui_switch_thumb"
-                app:trackTint="@color/ui_switch_track" />
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            android:id="@+id/boolean_redgofirst"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="红方先行 · 下局生效"
-            android:textSize="14sp"
-            android:textColor="@color/ui_ink"
-            app:useMaterialThemeColors="false"
-                app:thumbTint="@color/ui_switch_thumb"
-                app:trackTint="@color/ui_switch_track" />
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            android:id="@+id/boolean_randommove"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="让电脑走法更有变化"
-            android:textSize="14sp"
-            android:textColor="@color/ui_ink"
-            app:useMaterialThemeColors="false"
-                app:thumbTint="@color/ui_switch_thumb"
-                app:trackTint="@color/ui_switch_track" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="棋盘显示"
-            android:textSize="13sp"
-            android:textColor="@color/ui_ink"
-            android:textStyle="bold"
-            android:layout_marginTop="20dp"
-            android:layout_marginBottom="8dp" />
+            app:thumbTint="@color/ui_switch_thumb"
+            app:trackTint="@color/ui_switch_track" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginTop="8dp">
+            android:layout_marginTop="6dp">
             <TextView
-                android:id="@+id/textView_history_caption"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="显示最近几步走法"
-                android:textSize="14sp"
+                android:text="棋盘保留几步箭头（0 为不显示）"
+                android:textSize="13sp"
                 android:textColor="@color/ui_ink" />
             <TextView
                 android:id="@+id/textview_history"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1"
+                android:text="2"
                 android:textSize="14sp"
                 android:textColor="@color/ui_red"
                 android:textStyle="bold" />
@@ -115,65 +146,234 @@
         <SeekBar
             android:id="@+id/seekbar_history"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="36dp"
             android:min="0"
             android:max="6"
-            android:progress="1"
+            android:progress="2"
             android:progressTint="@color/ui_red"
             android:thumbTint="@color/ui_red" />
+
+        <!-- AI 教练记忆模式 -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="引擎搜索"
+            android:text="AI 教练记忆模式"
             android:textSize="13sp"
             android:textColor="@color/ui_ink"
             android:textStyle="bold"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="2dp" />
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/boolean_global_memory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="开启全局记忆（跨局参考批注与习惯）"
+            android:textSize="13sp"
+            android:textColor="@color/ui_ink"
+            app:useMaterialThemeColors="false"
+            app:thumbTint="@color/ui_switch_thumb"
+            app:trackTint="@color/ui_switch_track" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="关闭时仅记住当前这一盘，更省流量、更专注复盘"
+            android:textSize="11sp"
+            android:textColor="@color/ui_muted"
             android:layout_marginBottom="8dp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="8dp">
-            <TextView
-                android:id="@+id/textView_hash_caption"
+            android:layout_marginBottom="8dp">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_mubu_api_cfg"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
                 android:layout_weight="1"
-                android:text="引擎缓存 · MB"
-                android:textSize="14sp"
-                android:textColor="@color/ui_ink" />
-            <TextView
-                android:id="@+id/textview_hash"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="256"
-                android:textSize="14sp"
-                android:textColor="@color/ui_red"
-                android:textStyle="bold" />
+                android:layout_marginEnd="6dp"
+                android:text="API Key 设置"
+                android:textSize="12sp"
+                android:textColor="#0F766E"
+                app:backgroundTint="#E6F6F4"
+                app:strokeColor="#0F766E"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_mubu_memory_mgr"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:text="AI 记忆管理"
+                android:textSize="12sp"
+                android:textColor="#8C2D19"
+                app:backgroundTint="#FEF3DF"
+                app:strokeColor="#C26A06"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp" />
         </LinearLayout>
-        <SeekBar
-            android:id="@+id/seekbar_hash"
+
+        <!-- 专家设置折叠开关 -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_toggle_expert"
             android:layout_width="match_parent"
             android:layout_height="40dp"
-            android:min="128"
-            android:max="1024"
-            android:progress="256"
-            android:progressTint="@color/ui_red"
-            android:thumbTint="@color/ui_red" />
-        <RadioGroup
+            android:text="▸ 展开专家与进阶设置"
+            android:textSize="12sp"
+            android:textColor="@color/ui_muted"
+            app:backgroundTint="@android:color/transparent"
+            app:strokeWidth="0dp" />
+
+        <LinearLayout
+            android:id="@+id/expert_section"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
-            <RadioButton
-                android:id="@+id/radioButton_depth"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:paddingTop="4dp">
+
+            <TextView
+                android:id="@+id/textView_engine_info"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="按深度搜索"
-                android:textSize="14sp"
+                android:layout_height="wrap_content"
+                android:text="引擎"
+                android:textSize="11sp"
+                android:textColor="@color/ui_muted"
+                android:layout_marginBottom="8dp" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/boolean_openbook"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:text="开局参照经典棋谱"
+                android:textSize="13sp"
                 android:textColor="@color/ui_ink"
-                android:buttonTint="@color/ui_red" />
+                app:useMaterialThemeColors="false"
+                app:thumbTint="@color/ui_switch_thumb"
+                app:trackTint="@color/ui_switch_track" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="开局前几步直接参照常见走法，电脑出子更快"
+                android:textSize="11sp"
+                android:textColor="@color/ui_muted"
+                android:paddingStart="4dp" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/boolean_randommove"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:layout_marginTop="4dp"
+                android:text="避免重复套路"
+                android:textSize="13sp"
+                android:textColor="@color/ui_ink"
+                app:useMaterialThemeColors="false"
+                app:thumbTint="@color/ui_switch_thumb"
+                app:trackTint="@color/ui_switch_track" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="同一开局会随机选几步差不多的走法，避免盘盘一样"
+                android:textSize="11sp"
+                android:textColor="@color/ui_muted"
+                android:paddingStart="4dp" />
+
+            <RadioGroup
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+                <RadioButton
+                    android:id="@+id/radioButton_depth"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:text="自定义思考步数（按上面棋力或手动滑块）"
+                    android:textSize="13sp"
+                    android:textColor="@color/ui_ink"
+                    android:buttonTint="@color/ui_red" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="自定义层数"
+                        android:textSize="12sp"
+                        android:textColor="@color/ui_muted" />
+                    <TextView
+                        android:id="@+id/textView_depth"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="12"
+                        android:textSize="13sp"
+                        android:textColor="@color/ui_red"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar
+                    android:id="@+id/seekBar_depth"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:min="4"
+                    android:max="40"
+                    android:progress="12"
+                    android:progressTint="@color/ui_red"
+                    android:thumbTint="@color/ui_red" />
+
+                <RadioButton
+                    android:id="@+id/radioButton_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:text="按固定秒数思考"
+                    android:textSize="13sp"
+                    android:textColor="@color/ui_ink"
+                    android:buttonTint="@color/ui_red" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="每步思考时长"
+                        android:textSize="12sp"
+                        android:textColor="@color/ui_muted" />
+                    <TextView
+                        android:id="@+id/textView_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="3 秒"
+                        android:textSize="13sp"
+                        android:textColor="@color/ui_red"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar
+                    android:id="@+id/seekBar_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:min="1"
+                    android:max="20"
+                    android:progress="3"
+                    android:progressTint="@color/ui_red"
+                    android:thumbTint="@color/ui_red" />
+
+                <RadioButton
+                    android:id="@+id/radioButton_infinite"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:text="无限思考（需手动点停止出着）"
+                    android:textSize="13sp"
+                    android:textColor="@color/ui_ink"
+                    android:buttonTint="@color/ui_red" />
+            </RadioGroup>
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -181,79 +381,30 @@
                 android:gravity="center_vertical"
                 android:layout_marginTop="8dp">
                 <TextView
-                    android:id="@+id/textView_depth_caption"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="搜索深度"
-                    android:textSize="14sp"
-                    android:textColor="@color/ui_ink" />
+                    android:text="电脑记忆缓存（MB）"
+                    android:textSize="12sp"
+                    android:textColor="@color/ui_muted" />
                 <TextView
-                    android:id="@+id/textView_depth"
+                    android:id="@+id/textview_hash"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="20"
-                    android:textSize="14sp"
+                    android:text="256"
+                    android:textSize="13sp"
                     android:textColor="@color/ui_red"
                     android:textStyle="bold" />
             </LinearLayout>
             <SeekBar
-                android:id="@+id/seekBar_depth"
+                android:id="@+id/seekbar_hash"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:min="10"
-                android:max="120"
-                android:progress="20"
+                android:layout_height="34dp"
+                android:min="64"
+                android:max="512"
+                android:progress="256"
                 android:progressTint="@color/ui_red"
                 android:thumbTint="@color/ui_red" />
-            <RadioButton
-                android:id="@+id/radioButton_time"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="按时间搜索"
-                android:textSize="14sp"
-                android:textColor="@color/ui_ink"
-                android:buttonTint="@color/ui_red" />
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
-                <TextView
-                    android:id="@+id/textView_time_caption"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="思考时间 · 毫秒"
-                    android:textSize="14sp"
-                    android:textColor="@color/ui_ink" />
-                <TextView
-                    android:id="@+id/textView_time"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="3000"
-                    android:textSize="14sp"
-                    android:textColor="@color/ui_red"
-                    android:textStyle="bold" />
-            </LinearLayout>
-            <SeekBar
-                android:id="@+id/seekBar_time"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:min="500"
-                android:max="20000"
-                android:progress="3000"
-                android:progressTint="@color/ui_red"
-                android:thumbTint="@color/ui_red" />
-            <RadioButton
-                android:id="@+id/radioButton_infinite"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="持续思考 · 手动停止"
-                android:textSize="14sp"
-                android:textColor="@color/ui_ink"
-                android:buttonTint="@color/ui_red" />
-        </RadioGroup>
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

@@ -117,12 +117,12 @@
             android:layout_width="match_parent"
             android:layout_height="280dp"
             android:layout_marginVertical="6dp"/>
-        <!-- Mubu AI Coach Banner (always clearly visible) -->
+        <!-- Mubu AI Coach Banner -->
         <LinearLayout
             android:id="@+id/mubu_banner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
+            android:layout_marginBottom="4dp"
             android:paddingHorizontal="12dp"
             android:paddingVertical="8dp"
             android:gravity="center_vertical"
@@ -165,6 +165,37 @@
                 android:paddingHorizontal="12dp"
                 app:backgroundTint="#8C2D19"
                 app:cornerRadius="12dp"/>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_sandbox_bt"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="⚑ 推演沙盘"
+                android:textSize="12sp"
+                android:textColor="#0F766E"
+                app:backgroundTint="#E6F6F4"
+                app:strokeColor="#0F766E"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp"/>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_note_bt"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_weight="1"
+                android:text="✎ 记笔记 / 批注"
+                android:textSize="12sp"
+                android:textColor="#7C4200"
+                app:backgroundTint="#FEF3DF"
+                app:strokeColor="#C26A06"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp"/>
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"

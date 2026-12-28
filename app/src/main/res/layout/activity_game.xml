@@ -32,8 +32,8 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="对弈"
-                    android:textSize="20sp"
+                    android:text="慕步 · 对弈"
+                    android:textSize="18sp"
                     android:textColor="@color/ui_ink"
                     android:textStyle="bold" />
                 <TextView
@@ -44,6 +44,20 @@
                     android:textSize="11sp"
                     android:textColor="@color/ui_muted" />
             </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_flip_bt"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="4dp"
+                android:text="⇅ 翻转"
+                android:textSize="11sp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:textColor="@color/ui_ink"
+                app:backgroundTint="@color/ui_surface"
+                app:strokeColor="@color/ui_line"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp" />
             <ImageButton
                 android:id="@+id/optionbt"
                 style="@style/Widget.Chess.Action"
@@ -58,7 +72,7 @@
             android:layout_marginVertical="4dp" />
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="44dp"
             android:minHeight="40dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -96,6 +110,71 @@
                 android:contentDescription="选择第3个建议"
                 android:tooltipText="选择第3个建议"
                 app:srcCompat="@drawable/looks_3" />
+        </LinearLayout>
+        <!-- Mubu AI Coach & Sandbox Strip (M9 + M10) -->
+        <LinearLayout
+            android:id="@+id/mubu_game_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_ai_bt"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:text="✦ AI 讲解"
+                android:textSize="11.5sp"
+                android:textColor="#FFFFFF"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                app:backgroundTint="#8C2D19"
+                app:cornerRadius="10dp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_sandbox_bt"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:text="⚑ 推演沙盘"
+                android:textSize="11.5sp"
+                android:textColor="#0F766E"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                app:backgroundTint="#E6F6F4"
+                app:strokeColor="#0F766E"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_note_bt"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="0.85"
+                android:layout_marginEnd="4dp"
+                android:text="✎ 批注"
+                android:textSize="11.5sp"
+                android:textColor="#7C4200"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                app:backgroundTint="#FEF3DF"
+                app:strokeColor="#C26A06"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mubu_mem_bt"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="0.95"
+                android:text="记忆:当局"
+                android:textSize="11sp"
+                android:textColor="@color/ui_ink"
+                android:minWidth="0dp"
+                android:paddingHorizontal="4dp"
+                app:backgroundTint="@color/ui_surface"
+                app:strokeColor="@color/ui_line"
+                app:strokeWidth="1dp"
+                app:cornerRadius="10dp" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -186,8 +265,8 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/morebt"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="引擎与棋局工具  ▾"
+            android:layout_height="44dp"
+            android:text="更多棋局工具  ▾"
             android:textColor="@color/ui_muted"
             app:backgroundTint="@android:color/transparent"
             app:strokeWidth="0dp" />
@@ -218,7 +297,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="执棋模式"
+                        android:text="人机/双人"
                         android:textSize="11sp"
                         android:textColor="@color/ui_muted"
                         android:gravity="center" />
