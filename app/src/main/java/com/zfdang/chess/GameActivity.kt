@@ -565,7 +565,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
     }
 
     override fun runOnUIThread(runnable: Runnable?) {
-        runOnUIThread {
+        runOnUiThread {
             if (!isFinishing && !isDestroyed) runnable?.run()
         }
     }
