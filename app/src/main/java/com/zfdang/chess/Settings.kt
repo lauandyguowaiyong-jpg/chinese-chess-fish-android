@@ -30,6 +30,26 @@ class Settings(private val context: Context) {
             SKILL_MASTER -> "大师"
             else -> "进阶"
         }
+
+        fun skillForDepth(depth: Int): Int = when {
+            depth <= 8 -> SKILL_BEGINNER
+            depth <= 14 -> SKILL_INTERMEDIATE
+            depth <= 21 -> SKILL_ADVANCED
+            else -> SKILL_MASTER
+        }
+
+        fun skillEquivalenceLabel(depth: Int): String {
+            val level = skillForDepth(depth)
+            val tier = skillLabel(level)
+            val baseDepth = depthForSkill(level)
+            return when {
+                depth == baseDepth -> "相当于「$tier」标准档"
+                depth > 26 -> "相当于「大师」加强（超深 $depth 层）"
+                depth < 6 -> "相当于「入门」轻松模式"
+                depth > baseDepth -> "相当于「$tier」偏强"
+                else -> "相当于「$tier」偏轻"
+            }
+        }
     }
 
     private val openbook_key: String = "openbook"
@@ -57,7 +77,7 @@ class Settings(private val context: Context) {
     var hash_size = 512
 
     private val random_move_key: String = "random_move"
-    var random_move = false
+    var random_move = true
 
     // M8: explicit player side & simplified skill preset
     private val human_plays_red_key: String = "human_plays_red"
@@ -83,7 +103,7 @@ class Settings(private val context: Context) {
         go_infinite = getBoolean(go_infinite_key, false)
         red_go_first = getBoolean(red_go_first_key, true)
         hash_size = getInt(hash_size_key, 256)
-        random_move = getBoolean(random_move_key, false)
+        random_move = getBoolean(random_move_key, true)
         human_plays_red = getBoolean(human_plays_red_key, true)
         skill_level = getInt(skill_level_key, SKILL_INTERMEDIATE)
         mubu_global_memory = getBoolean(global_memory_key, false)

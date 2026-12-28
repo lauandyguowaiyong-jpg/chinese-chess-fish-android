@@ -28,6 +28,7 @@ import com.zfdang.chess.mubu.MubuArrowOverlayView
 import com.zfdang.chess.mubu.MubuCoachUi
 import com.zfdang.chess.mubu.MubuMemoryDb
 import com.zfdang.chess.mubu.MubuMemoryUi
+import com.zfdang.chess.mubu.MubuPersonalManuals
 import com.zfdang.chess.mubu.MubuSandboxUi
 import com.zfdang.chess.openbook.BHOpenBook
 import com.zfdang.chess.views.ChessView
@@ -50,6 +51,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
 
     private var isFromManual = false
     private var currentGameId = "game_${System.currentTimeMillis()}"
+    private var isHistoryExpanded = false
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,6 +67,9 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { saveThenExit() }
         })
+        binding.historyHeader.setOnClickListener {
+            setHistoryExpanded(!isHistoryExpanded)
+        }
         binding.morebt.setOnClickListener {
             val expanded = binding.advancedTools.visibility != View.VISIBLE
             binding.advancedTools.visibility = if (expanded) View.VISIBLE else View.GONE
@@ -98,15 +103,11 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
             binding.playerbackbt,
             binding.playerforwardbt,
             binding.autoplaybt,
-            binding.quickbt,
-            binding.playeraltbt,
             binding.optionbt,
             binding.newbt,
             binding.backbt,
-            binding.importbt,
-            binding.exportbt,
             binding.helpbt,
-            binding.stophelpbt,
+            binding.mubuSaveBt,
             binding.trendsbt,
             binding.exitbt,
             binding.choice1bt,
@@ -212,6 +213,89 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         }
     }
 
+    private fun setHistoryExpanded(expanded: Boolean) {
+        isHistoryExpanded = expanded
+        binding.historyBody.visibility = if (expanded) View.VISIBLE else View.GONE
+        binding.historyToggleTv.text = if (expanded) "收起 ▴" else "展开 ▾"
+        binding.root.post { fitBoardToScreen() }
+    }
+
+    private fun showSaveManualDialog() {
+        val steps = controller.game.history.size
+        if (steps == 0) {
+            Toast.makeText(this, "当前尚未落子，暂无需保存", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val density = resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val timeStr = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(java.util.Date())
+        val sideNote = when {
+            !controller.isComputerPlaying -> "双人对弈"
+            controller.isHumanRed() -> "我执红"
+            else -> "我执黑"
+        }
+        val layout = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val titleInput = EditText(this).apply {
+            setText("对弈 $timeStr（$sideNote）")
+            hint = "输入棋谱名称"
+            setSelection(text.length)
+        }
+        layout.addView(titleInput)
+
+        val results = arrayOf("未完", "红胜", "黑胜", "和棋")
+        var pickedResult = 0
+        val rg = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.HORIZONTAL
+            setPadding(0, pad / 2, 0, 0)
+        }
+        results.forEachIndexed { idx, label ->
+            val rb = android.widget.RadioButton(this).apply {
+                text = label
+                isChecked = idx == 0
+                setOnClickListener { pickedResult = idx }
+            }
+            rg.addView(rb, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        layout.addView(rg)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("保存到个人棋谱（共 $steps 步）")
+            .setMessage("个人棋谱独立保存在「棋谱 → 个人棋谱」中，与经典棋谱分开管理，并会自动带上本局批注。")
+            .setView(layout)
+            .setPositiveButton("保存") { _, _ ->
+                val redName = when {
+                    !controller.isComputerPlaying -> "红方"
+                    controller.isHumanRed() -> "我（红）"
+                    else -> "电脑（${Settings.skillLabel(controller.settings.skill_level)}）"
+                }
+                val blackName = when {
+                    !controller.isComputerPlaying -> "黑方"
+                    controller.isHumanRed() -> "电脑（${Settings.skillLabel(controller.settings.skill_level)}）"
+                    else -> "我（黑）"
+                }
+                runCatching {
+                    MubuPersonalManuals.saveGame(
+                        context = this,
+                        title = titleInput.text.toString(),
+                        redName = redName,
+                        blackName = blackName,
+                        result = results[pickedResult],
+                        game = controller.game,
+                        gameId = currentGameId,
+                    )
+                }.onSuccess {
+                    Toast.makeText(this, "已保存到「棋谱 → 个人棋谱」", Toast.LENGTH_LONG).show()
+                }.onFailure { err ->
+                    Toast.makeText(this, "保存失败：${err.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun updateGameHistory() {
         runCatching {
             historyAndTrendAdapter.update()
@@ -221,8 +305,12 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         val noteCount = runCatching {
             MubuMemoryDb.get(this).getNotesForGame(currentGameId).size
         }.getOrDefault(0)
-        val noteSuffix = if (noteCount > 0) "（含批注 $noteCount 条 📝）" else ""
-        binding.historyTitle.text = if (controller.isShowTrends) "局势评估" else "棋局记录$noteSuffix"
+        val stepCount = controller.game.history.size
+        val noteSuffix = if (noteCount > 0) " · 批注$noteCount" else ""
+        val stepSuffix = if (stepCount > 0) "（${stepCount}步$noteSuffix）" else if (noteCount > 0) "（批注$noteCount）" else ""
+        binding.historyTitle.text = if (controller.isShowTrends) "局势评估$stepSuffix" else "棋局记录$stepSuffix"
+        binding.historyBody.visibility = if (isHistoryExpanded) View.VISIBLE else View.GONE
+        binding.historyToggleTv.text = if (isHistoryExpanded) "收起 ▴" else "展开 ▾"
         binding.historyEmpty.visibility =
             if (controller.game.history.isEmpty() && !controller.isShowTrends) View.VISIBLE else View.GONE
         binding.trendchart.visibility = if (controller.isShowTrends) View.VISIBLE else View.GONE
@@ -350,28 +438,6 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         finish()
     }
 
-    fun showInputFENDialog() {
-        val builder = MaterialAlertDialogBuilder(this)
-            .setBackground(AppCompatResources.getDrawable(this, R.drawable.ui_dialog_background))
-        builder.setTitle("导入棋局")
-        builder.setMessage("粘贴 FEN 棋局串，从这个局面开始对弈。")
-        val inputView = layoutInflater.inflate(R.layout.dialog_fen, null)
-        val input = inputView.findViewById<EditText>(R.id.fen_input)
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = clipboard.primaryClip
-        if (clip != null && clip.itemCount > 0) {
-            input.setText(clip.getItemAt(0).text)
-        }
-        input.setSelection(input.text.length)
-        input.setSelectAllOnFocus(true)
-        builder.setView(inputView)
-        builder.setPositiveButton("导入棋局") { _, _ ->
-            controller.startFENGame(input.text.toString())
-        }
-        builder.setNegativeButton("取消", null)
-        builder.show()
-    }
-
     private fun triggerAiExplain(undoMoveZh: String = "") {
         val fen = controller.game.currentBoard.toFENString()
         val cached = MubuAnnotationStore.findByFen(this, fen)
@@ -426,6 +492,10 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
                     basePly = controller.game.history.size,
                     isFlipped = chessView.isFlipped,
                     recentMovesZh = recentMovesZh(),
+                    onRequestEngineHint = { targetBoard, callback ->
+                        controller.analyzeBoardMultiPV(targetBoard, 3) { pvs -> callback(pvs) }
+                    },
+                    onCancelEngineHint = { controller.cancelSandboxAnalysis() },
                 )
             }
             binding.mubuNoteBt -> {
@@ -474,8 +544,6 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
                     controller.computerForward()
                 }
             }
-            binding.quickbt, binding.stophelpbt -> controller.stopSearchNow()
-            binding.playeraltbt -> controller.computerAskForMultiPV()
             binding.optionbt -> {
                 val dialog = SettingDialogFragment()
                 dialog.setController(controller)
@@ -484,13 +552,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
                 dialog.show(supportFragmentManager, "CustomDialog")
             }
             binding.newbt -> showNewGameConfirmDialog()
-            binding.importbt -> showInputFENDialog()
-            binding.exportbt -> {
-                val fenString = controller.game.currentBoard.toFENString()
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FEN", fenString))
-                setStatusText("FEN串已复制到剪贴板")
-            }
+            binding.mubuSaveBt -> showSaveManualDialog()
             binding.helpbt -> {
                 setStatusText("正在计算 3 路推荐变化…")
                 controller.playerAskForHelp()
@@ -498,6 +560,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
             binding.trendsbt -> {
                 controller.toggleShowTrends()
                 binding.trendsbt.setImageResource(if (controller.isShowTrends) R.drawable.trend else R.drawable.history)
+                if (!isHistoryExpanded) setHistoryExpanded(true)
                 updateGameHistory()
             }
             binding.exitbt -> saveThenExit()

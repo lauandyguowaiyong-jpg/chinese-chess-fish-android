@@ -31,6 +31,7 @@ import com.zfdang.chess.mubu.MubuAnnotationStore
 import com.zfdang.chess.mubu.MubuArrowOverlayView
 import com.zfdang.chess.mubu.MubuCoachUi
 import com.zfdang.chess.mubu.MubuMemoryUi
+import com.zfdang.chess.mubu.MubuPersonalManuals
 import com.zfdang.chess.mubu.MubuSandboxUi
 import com.zfdang.chess.utils.PathUtil
 import com.zfdang.chess.views.ChessView
@@ -41,12 +42,17 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
 
     private lateinit var waitingDialog: AlertDialog
     private var last_selected_path = ""
+    private var last_tab = ManualPickerActivity.TAB_CLASSIC
     private var currentManualId = "manual_default"
 
     private val manualPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
+            val tab = result.data?.getStringExtra(ManualPickerActivity.EXTRA_TAB) ?: ManualPickerActivity.TAB_CLASSIC
+            last_tab = tab
             result.data?.getStringExtra(ManualPickerActivity.EXTRA_MANUAL)?.let { path ->
-                last_selected_path = File(path).parent.orEmpty()
+                if (tab == ManualPickerActivity.TAB_CLASSIC) {
+                    last_selected_path = File(path).parent.orEmpty()
+                }
                 loadManualFromFile(path)
             }
         }
@@ -278,7 +284,7 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
                 )
             }
             binding.mubuSandboxBt -> {
-                val title = controller.manual?.title?.takeIf { it.isNotBlank() } ?: "打谱推演"
+                val title = controller.manual?.title?.takeIf { it.isNotBlank() } ?: "棋谱推演"
                 MubuSandboxUi.showSandboxDialog(
                     activity = this,
                     baseBoard = controller.game.currentBoard,
@@ -289,6 +295,10 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
                     basePly = controller.game.history.size,
                     isFlipped = false,
                     recentMovesZh = controller.game.history.map { it.chsString },
+                    onRequestEngineHint = { targetBoard, callback ->
+                        controller.analyzeBoardMultiPV(targetBoard, 3) { pvs -> callback(pvs) }
+                    },
+                    onCancelEngineHint = { controller.cancelSandboxAnalysis() },
                 )
             }
         }
@@ -355,8 +365,11 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
     }
 
     private fun showOpenManualDialog() {
-        manualPicker.launch(Intent(this, ManualPickerActivity::class.java)
-            .putExtra(ManualPickerActivity.EXTRA_DIRECTORY, last_selected_path))
+        manualPicker.launch(
+            Intent(this, ManualPickerActivity::class.java)
+                .putExtra(ManualPickerActivity.EXTRA_DIRECTORY, last_selected_path)
+                .putExtra(ManualPickerActivity.EXTRA_TAB, last_tab)
+        )
     }
 
     private fun showNote(note: String?) {
@@ -365,10 +378,17 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
     }
 
     fun loadManualFromFile(file: String) {
-        val result = controller.loadManualFromFile(file)
+        val f = File(file)
+        val result = if (MubuPersonalManuals.isPersonalFile(f)) {
+            val loaded = MubuPersonalManuals.loadAsXqfManual(f)
+            if (loaded != null) controller.loadManualObject(loaded) else false
+        } else {
+            controller.loadManualFromFile(file)
+        }
         if (result) {
-            currentManualId = "manual_${File(file).name}"
-            binding.textViewTitle.text = if (controller.manual.title.isNullOrEmpty()) controller.manual.filename else controller.manual.title
+            currentManualId = if (MubuPersonalManuals.isPersonalFile(f)) "personal_${f.name}" else "manual_${f.name}"
+            val srcTag = if (MubuPersonalManuals.isPersonalFile(f)) "【个人】" else ""
+            binding.textViewTitle.text = srcTag + (if (controller.manual.title.isNullOrEmpty()) controller.manual.filename else controller.manual.title)
             binding.textViewRed.visibility = View.VISIBLE
             binding.textViewRed.text = controller.manual.red.ifEmpty { getString(R.string.manual_red_unknown) }
             binding.textViewBlack.visibility = View.VISIBLE

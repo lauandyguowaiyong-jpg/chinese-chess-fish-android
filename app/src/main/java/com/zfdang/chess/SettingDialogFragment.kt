@@ -66,6 +66,7 @@ class SettingDialogFragment : DialogFragment() {
         val radioDepth = view.findViewById<RadioButton>(R.id.radioButton_depth)
         val depthInput = view.findViewById<SeekBar>(R.id.seekBar_depth)
         val depthText = view.findViewById<TextView>(R.id.textView_depth)
+        val depthEquiv = view.findViewById<TextView>(R.id.textView_depth_equiv)
 
         val radioTime = view.findViewById<RadioButton>(R.id.radioButton_time)
         val timeInput = view.findViewById<SeekBar>(R.id.seekBar_time)
@@ -95,6 +96,7 @@ class SettingDialogFragment : DialogFragment() {
 
         depthInput.progress = settings.go_depth_value.coerceIn(4, 40)
         depthText.text = depthInput.progress.toString()
+        depthEquiv.text = Settings.skillEquivalenceLabel(depthInput.progress)
         val secValue = (settings.go_time_value / 1000).coerceIn(1, 20)
         timeInput.progress = secValue
         timeText.text = "$secValue 秒"
@@ -108,18 +110,31 @@ class SettingDialogFragment : DialogFragment() {
         seekbarHash.progress = settings.hash_size.coerceIn(64, 512)
         textviewHash.text = seekbarHash.progress.toString()
 
-        // Selecting a skill preset automatically updates depth & selects depth mode
+        // Selecting a skill preset automatically updates depth, equiv label & selects depth mode
         skillRadios.forEachIndexed { idx, rb ->
             rb.setOnClickListener {
                 val mappedDepth = Settings.depthForSkill(idx)
                 depthInput.progress = mappedDepth
                 depthText.text = mappedDepth.toString()
+                depthEquiv.text = Settings.skillEquivalenceLabel(mappedDepth)
                 radioDepth.isChecked = true
             }
         }
 
         historyInput.setOnSeekBarChangeListener(simpleSeek { historyText.text = "$it" })
-        depthInput.setOnSeekBarChangeListener(simpleSeek { depthText.text = "$it" })
+        depthInput.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                depthText.text = "$progress"
+                depthEquiv.text = Settings.skillEquivalenceLabel(progress)
+                if (fromUser) {
+                    val matchedSkill = Settings.skillForDepth(progress)
+                    skillRadios.getOrNull(matchedSkill)?.isChecked = true
+                    radioDepth.isChecked = true
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar) {}
+        })
         timeInput.setOnSeekBarChangeListener(simpleSeek { timeText.text = "$it 秒" })
         seekbarHash.setOnSeekBarChangeListener(simpleSeek { textviewHash.text = "$it" })
 
