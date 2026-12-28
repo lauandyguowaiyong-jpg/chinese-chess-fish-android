@@ -142,6 +142,8 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         binding.playerbt.setImageResource(if (controller.isComputerPlaying) R.drawable.computer else R.drawable.person)
 
         updateMemoryChip()
+        installCrashRecorder()
+        showCrashReportIfAny()
         if (controller.isRedTurn) {
             setStatusText("等待红方走棋")
         } else if (controller.isBlackTurn) {
@@ -183,7 +185,11 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         curClickTime = lastClickTime
         v?.performClick()
         val pos = chessView.getPosByCoord(event.x, event.y) ?: return true
-        controller.touchPosition(pos)
+        try {
+            controller.touchPosition(pos)
+        } catch (t: Throwable) {
+            reportInlineError("touchPosition", t)
+        }
         return true
     }
 
@@ -207,14 +213,71 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
     }
 
     private fun updateGameHistory() {
-        historyAndTrendAdapter.update()
-        val noteCount = MubuMemoryDb.get(this).getNotesForGame(currentGameId).size
+        runCatching {
+            historyAndTrendAdapter.update()
+        }.onFailure { err ->
+            Log.e("GameActivity", "historyAndTrendAdapter.update failed", err)
+        }
+        val noteCount = runCatching {
+            MubuMemoryDb.get(this).getNotesForGame(currentGameId).size
+        }.getOrDefault(0)
         val noteSuffix = if (noteCount > 0) "（含批注 $noteCount 条 📝）" else ""
         binding.historyTitle.text = if (controller.isShowTrends) "局势评估" else "棋局记录$noteSuffix"
         binding.historyEmpty.visibility =
             if (controller.game.history.isEmpty() && !controller.isShowTrends) View.VISIBLE else View.GONE
         binding.trendchart.visibility = if (controller.isShowTrends) View.VISIBLE else View.GONE
         binding.historyscroll.visibility = if (controller.isShowTrends) View.GONE else View.VISIBLE
+    }
+
+    private fun showCrashReportIfAny() {
+        val f = java.io.File(filesDir, "mubu_last_crash.txt")
+        if (!f.isFile) return
+        val trace = runCatching { f.readText(Charsets.UTF_8) }.getOrDefault("")
+        runCatching { f.delete() }
+        if (trace.isBlank()) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("检测到上次闪退日志")
+            .setMessage(trace.take(1500))
+            .setPositiveButton("复制日志") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("MubuCrash", trace))
+                Toast.makeText(this, "已复制崩溃日志，可贴给助手秒修", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun installCrashRecorder() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val sw = java.io.StringWriter()
+                throwable.printStackTrace(java.io.PrintWriter(sw))
+                java.io.File(filesDir, "mubu_last_crash.txt").writeText(
+                    "Thread: ${thread.name}\n${sw.toString()}",
+                    Charsets.UTF_8
+                )
+            }
+            prev?.uncaughtException(thread, throwable)
+        }
+    }
+
+    private fun reportInlineError(where: String, err: Throwable) {
+        Log.e("GameActivity", "Error in $where", err)
+        val msg = "$where: ${err.javaClass.simpleName}: ${err.message}\n${err.stackTrace.take(5).joinToString("\n")}"
+        runOnUIThread {
+            if (!isFinishing && !isDestroyed) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("发生异常（已拦截防闪退）")
+                    .setMessage(msg)
+                    .setPositiveButton("复制详情") { _, _ ->
+                        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("MubuError", msg))
+                    }
+                    .setNegativeButton("关闭", null)
+                    .show()
+            }
+        }
     }
 
     fun setStatusText(text: String) {
@@ -451,36 +514,44 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
     }
 
     override fun onGameEvent(status: GameStatus?, message: String?) {
-        when (status) {
-            GameStatus.ILLEGAL -> { message?.let { setStatusText(it) }; soundPlayer.illegal() }
-            GameStatus.MOVE -> {
-                message?.let { setStatusText(it) }
-                soundPlayer.move()
-                hideChoices()
-                val last = controller.game.lastMoveDesc
-                if (last.isNotBlank() && !message.orEmpty().startsWith("已悔棋")) {
-                    MubuMemoryDb.get(this).logEvent(
-                        currentGameId, "MOVE", controller.game.history.size,
-                        controller.game.currentBoard.toFENString(), last, ""
-                    )
+        runOnUIThread {
+            try {
+                when (status) {
+                    GameStatus.ILLEGAL -> { message?.let { setStatusText(it) }; runCatching { soundPlayer.illegal() } }
+                    GameStatus.MOVE -> {
+                        message?.let { setStatusText(it) }
+                        runCatching { soundPlayer.move() }
+                        hideChoices()
+                        val last = controller.game.lastMoveDesc.orEmpty()
+                        if (last.isNotBlank() && !message.orEmpty().startsWith("已悔棋")) {
+                            runCatching {
+                                MubuMemoryDb.get(this).logEvent(
+                                    currentGameId, "MOVE", controller.game.history.size,
+                                    controller.game.currentBoard.toFENString(), last, ""
+                                )
+                            }
+                        }
+                    }
+                    GameStatus.CAPTURE -> { message?.let { setStatusText(it) }; runCatching { soundPlayer.capture() } }
+                    GameStatus.CHECK -> { message?.let { setStatusText(it) }; runCatching { soundPlayer.check() } }
+                    GameStatus.CHECKMATE -> { message?.let { setStatusText(it) }; runCatching { soundPlayer.checkmate() } }
+                    GameStatus.SELECT -> { message?.let { setStatusText(it) }; runCatching { soundPlayer.select() } }
+                    GameStatus.WIN, GameStatus.LOSE, GameStatus.DRAW, GameStatus.ENGINE -> message?.let { setStatusText(it) }
+                    null -> return@runOnUIThread
+                    GameStatus.MULTIPV -> {
+                        message?.let { setStatusText(it) }
+                        binding.choice1bt.visibility = View.VISIBLE
+                        if (controller.getMultiPVSize() >= 2) binding.choice2bt.visibility = View.VISIBLE
+                        if (controller.getMultiPVSize() >= 3) binding.choice3bt.visibility = View.VISIBLE
+                        runCatching { soundPlayer.ready() }
+                    }
+                    GameStatus.UPDATEUI -> message?.let { setStatusText(it) }
                 }
+                updateGameHistory()
+            } catch (t: Throwable) {
+                reportInlineError("onGameEvent($status)", t)
             }
-            GameStatus.CAPTURE -> { message?.let { setStatusText(it) }; soundPlayer.capture() }
-            GameStatus.CHECK -> { message?.let { setStatusText(it) }; soundPlayer.check() }
-            GameStatus.CHECKMATE -> { message?.let { setStatusText(it) }; soundPlayer.checkmate() }
-            GameStatus.SELECT -> { message?.let { setStatusText(it) }; soundPlayer.select() }
-            GameStatus.WIN, GameStatus.LOSE, GameStatus.DRAW, GameStatus.ENGINE -> message?.let { setStatusText(it) }
-            null -> return
-            GameStatus.MULTIPV -> {
-                message?.let { setStatusText(it) }
-                binding.choice1bt.visibility = View.VISIBLE
-                if (controller.getMultiPVSize() >= 2) binding.choice2bt.visibility = View.VISIBLE
-                if (controller.getMultiPVSize() >= 3) binding.choice3bt.visibility = View.VISIBLE
-                soundPlayer.ready()
-            }
-            GameStatus.UPDATEUI -> message?.let { setStatusText(it) }
         }
-        updateGameHistory()
     }
 
     override fun onDestroy() {
