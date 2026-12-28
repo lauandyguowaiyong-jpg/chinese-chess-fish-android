@@ -323,14 +323,15 @@ object MubuSandboxUi {
             statusTv.text = "皮卡鱼正在分析当前推演局面（第 $cursor 步）…"
             requester(targetBoard) { result ->
                 isAnalyzing = false
-                if (activity.isFinishing || activity.isDestroyed || !dialog.isShowing) return@requester
-                hintBtn.text = "皮卡鱼提示"
-                if (result.isEmpty()) {
-                    Toast.makeText(activity, "未能获取推荐走法，请重试", Toast.LENGTH_SHORT).show()
-                    render()
-                } else {
-                    bindPvChips(result, snapBoards, snapMoves, snapLabels, autoLoadFirst = true)
-                    Toast.makeText(activity, "已生成当前局面 ${result.size.coerceAtMost(3)} 路推演方案", Toast.LENGTH_SHORT).show()
+                if (!activity.isFinishing && !activity.isDestroyed && dialog.isShowing) {
+                    hintBtn.text = "皮卡鱼提示"
+                    if (result.isEmpty()) {
+                        Toast.makeText(activity, "未能获取推荐走法，请重试", Toast.LENGTH_SHORT).show()
+                        render()
+                    } else {
+                        bindPvChips(result, snapBoards, snapMoves, snapLabels, autoLoadFirst = true)
+                        Toast.makeText(activity, "已生成当前局面 ${result.size.coerceAtMost(3)} 路推演方案", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
