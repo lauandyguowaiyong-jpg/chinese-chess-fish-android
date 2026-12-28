@@ -12,6 +12,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zfdang.chess.Settings
 import java.util.concurrent.Executors
 
 object MubuCoachUi {
@@ -24,6 +25,7 @@ object MubuCoachUi {
         origComment: String,
         onToggleArrows: () -> Unit,
         arrowsVisible: Boolean,
+        contextPreview: String = "",
     ) {
         val pad = (16 * activity.resources.displayMetrics.density).toInt()
         val container = LinearLayout(activity).apply {
@@ -66,7 +68,7 @@ object MubuCoachUi {
         }
 
         val statusBadge = if (ann.valid) {
-            "✓ ${ann.sourceLabel} · ${ann.card.citedMoves.size} 着通过白名单校验"
+            "✓ ${ann.sourceLabel} · ${if (ann.card.citedMoves.isNotEmpty()) "${ann.card.citedMoves.size} 着通过白名单校验" else "策略分析"}"
         } else {
             "⚠ 检测到待核验着法：${ann.hallucinatedMoves.joinToString("、")}"
         }
@@ -74,7 +76,7 @@ object MubuCoachUi {
 
         if (ann.evalDesc.isNotBlank() || ann.bestZh.isNotBlank()) {
             addSection(
-                "引擎评估与主变",
+                "评估与主变",
                 buildString {
                     if (ann.evalDesc.isNotBlank()) append("评估：${ann.evalDesc}")
                     if (ann.bestZh.isNotBlank()) append(" ｜ 引擎首选：${ann.bestZh}")
@@ -89,6 +91,9 @@ object MubuCoachUi {
         addSection("实战口诀", ann.card.takeaway)
         if (origComment.isNotBlank()) {
             addSection("原谱注释对照", origComment)
+        }
+        if (contextPreview.isNotBlank()) {
+            addSection("本次已注入记忆上下文（透明可查）", contextPreview)
         }
 
         val scroll = ScrollView(activity).apply { addView(container) }
@@ -155,50 +160,78 @@ object MubuCoachUi {
 
     fun showPackSummaryAndActions(
         activity: Activity,
+        settings: Settings? = null,
         onImportClicked: () -> Unit,
         onApiSettingsClicked: () -> Unit,
     ) {
         val summary = MubuAnnotationStore.listGamesSummary(activity)
         val total = MubuAnnotationStore.count(activity)
+        val memStats = MubuMemoryDb.get(activity).statsText()
         val msg = buildString {
-            appendLine("当前共收录 $total 条慕步 AI 教学新注：")
+            appendLine("离线新注库共收录 $total 条：")
             summary.forEach { (title, cnt) -> appendLine("• $title（$cnt 个关键步）") }
             appendLine()
-            appendLine("内置已含《反梅花谱》第1局与《百局象棋谱·七国招贤》，打开对应棋谱走步时会自动弹出棋盘箭头与讲解卡片。")
+            appendLine("AI 记忆库：$memStats")
+            appendLine("（点击下方「记忆管理」可切换有限/全局记忆、管理批注与导出训练语料）")
         }
         MaterialAlertDialogBuilder(activity)
             .setTitle("慕步 AI 新注库")
             .setMessage(msg)
             .setPositiveButton("导入新注 JSON") { _, _ -> onImportClicked() }
-            .setNeutralButton("API 设置") { _, _ -> onApiSettingsClicked() }
-            .setNegativeButton("关闭", null)
+            .setNeutralButton("记忆管理") { _, _ -> MubuMemoryUi.showMemoryManagerDialog(activity, settings) }
+            .setNegativeButton("API 设置") { _, _ -> onApiSettingsClicked() }
             .show()
     }
 
     fun requestLiveExplanation(
         activity: Activity,
+        settings: Settings? = null,
+        gameId: String = "default",
         fen: String,
         gameTitle: String,
         ply: Int,
         origComment: String,
+        recentMovesZh: List<String> = emptyList(),
+        sandboxMovesZh: List<String> = emptyList(),
+        undoMoveZh: String = "",
         onSuccess: (MubuAnnotation) -> Unit,
     ) {
         val cfg = MubuApiConfig.load(activity)
         if (!cfg.isConfigured) {
-            Toast.makeText(activity, "当前局面无离线新注，请先配置 API Key", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, "请先配置 API Key", Toast.LENGTH_SHORT).show()
             showApiSettingsDialog(activity)
             return
         }
+        val globalMode = settings?.mubu_global_memory == true
+        val ctxBlock = MubuContextBuilder.buildContext(
+            context = activity,
+            settings = settings,
+            gameId = gameId,
+            fen = fen,
+            recentMovesZh = recentMovesZh,
+            sandboxMovesZh = sandboxMovesZh,
+            origComment = origComment,
+            undoMoveZh = undoMoveZh,
+        )
         val waiting = MaterialAlertDialogBuilder(activity)
             .setTitle("慕步 AI 思考中…")
-            .setMessage("正在调用 ${cfg.model} 生成教学卡片（首次约 20–35 秒，完成后自动缓存到本机）。")
+            .setMessage("模式：${if (globalMode) "全局记忆" else "当局有限记忆"}\n正在调用 ${cfg.model}（约 20–35 秒，完成后自动缓存到本机）。")
             .setCancelable(false)
             .create()
         waiting.show()
 
         ioPool.execute {
             try {
-                val ann = MubuCoachClient.explainCurrentPosition(activity, fen, gameTitle, ply, origComment)
+                val ann = MubuCoachClient.explainCurrentPosition(
+                    context = activity,
+                    fen = fen,
+                    gameTitle = gameTitle,
+                    ply = ply,
+                    origComment = origComment,
+                    contextBlock = ctxBlock,
+                    globalMemoryUsed = globalMode,
+                )
+                MubuMemoryDb.get(activity).logEvent(gameId, "AI_EXPLAINED", ply, fen, "", "global=$globalMode")
                 mainHandler.post {
                     if (!activity.isFinishing && !activity.isDestroyed) {
                         waiting.dismiss()

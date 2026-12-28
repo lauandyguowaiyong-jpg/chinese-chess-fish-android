@@ -14,11 +14,10 @@ import kotlin.math.sin
 
 /**
  * Transparent non-blocking arrow overlay aligned pixel-for-pixel with ChessView.java.
- * Draws Mubu PV1 best move (emerald solid) and original book move (slate dashed if different).
+ * M8: honors isFlipped so arrows align accurately when the player chooses Black.
  */
 class MubuArrowOverlayView(context: Context) : View(context) {
     companion object {
-        // Must match ChessView.java constants exactly
         private const val BOARD_WIDTH = 1240f
         private const val BOARD_PIECE_HALF = 55f
         private const val BOARD_X_OFFSET = 22f
@@ -28,6 +27,11 @@ class MubuArrowOverlayView(context: Context) : View(context) {
 
     private var bestUci: String? = null
     private var bookUci: String? = null
+    var isFlipped: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
     var showArrows: Boolean = true
         set(value) {
             field = value
@@ -97,9 +101,11 @@ class MubuArrowOverlayView(context: Context) : View(context) {
         val file = sq[0] - 'a'
         val rank = sq[1] - '0'
         if (file !in 0..8 || rank !in 0..9) return null
-        val y = 9 - rank // ChessView y=0 is top (rank 9)
-        val cx = (file * BOARD_GRID_INTERVAL + BOARD_X_OFFSET + BOARD_PIECE_HALF) * scale
-        val cy = (y * BOARD_GRID_INTERVAL + BOARD_Y_OFFSET + BOARD_PIECE_HALF) * scale
+        val boardY = 9 - rank
+        val gx = if (isFlipped) 8 - file else file
+        val gy = if (isFlipped) 9 - boardY else boardY
+        val cx = (gx * BOARD_GRID_INTERVAL + BOARD_X_OFFSET + BOARD_PIECE_HALF) * scale
+        val cy = (gy * BOARD_GRID_INTERVAL + BOARD_Y_OFFSET + BOARD_PIECE_HALF) * scale
         return cx to cy
     }
 
