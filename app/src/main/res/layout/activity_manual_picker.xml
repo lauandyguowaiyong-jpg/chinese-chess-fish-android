@@ -37,6 +37,34 @@
                 android:textSize="12sp"/>
         </LinearLayout>
     </LinearLayout>
+    <!-- v2.3 Separated tabs: 经典棋谱 vs 个人棋谱 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="8dp">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tab_classic_bt"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:text="经典棋谱"
+            android:textSize="13sp"
+            app:cornerRadius="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tab_personal_bt"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:text="个人棋谱"
+            android:textSize="13sp"
+            app:cornerRadius="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"/>
+    </LinearLayout>
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

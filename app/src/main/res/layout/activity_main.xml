@@ -15,7 +15,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="象棋鱼 · CHESS FISH"
+            android:text="慕步 · MUBU"
             android:textSize="12sp"
             android:textColor="@color/ui_muted"
             android:letterSpacing="0.12"
@@ -64,7 +64,7 @@
             android:layout_width="match_parent"
             android:layout_height="100dp"
             android:layout_marginTop="12dp"
-            android:text="打谱　 →\n重温经典 · 研习棋谱"
+            android:text="棋谱　 →\n经典棋谱 · 个人棋谱"
             android:textSize="18sp"
             android:textStyle="normal"
             android:gravity="start|center_vertical"

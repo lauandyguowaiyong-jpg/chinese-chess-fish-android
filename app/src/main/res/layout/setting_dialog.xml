@@ -290,7 +290,7 @@
                     android:id="@+id/radioButton_depth"
                     android:layout_width="match_parent"
                     android:layout_height="40dp"
-                    android:text="自定义思考步数（按上面棋力或手动滑块）"
+                    android:text="按思考步数（与上方棋力联动）"
                     android:textSize="13sp"
                     android:textColor="@color/ui_ink"
                     android:buttonTint="@color/ui_red" />
@@ -300,12 +300,22 @@
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
                     <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="思考层数"
+                        android:textSize="12sp"
+                        android:textColor="@color/ui_muted" />
+                    <TextView
+                        android:id="@+id/textView_depth_equiv"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="自定义层数"
-                        android:textSize="12sp"
-                        android:textColor="@color/ui_muted" />
+                        android:layout_marginStart="8dp"
+                        android:text="相当于「进阶」标准档"
+                        android:textSize="11sp"
+                        android:textColor="#0F766E"
+                        android:ellipsize="end"
+                        android:maxLines="1" />
                     <TextView
                         android:id="@+id/textView_depth"
                         android:layout_width="wrap_content"

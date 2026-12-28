@@ -248,6 +248,26 @@
                 android:gravity="center"
                 android:orientation="vertical">
                 <ImageButton
+                    android:id="@+id/mubu_save_bt"
+                    style="@style/Widget.Chess.Action"
+                    android:contentDescription="保存棋谱"
+                    android:tooltipText="保存棋谱"
+                    app:srcCompat="@drawable/export" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="存棋谱"
+                    android:textSize="11sp"
+                    android:textColor="@color/ui_muted"
+                    android:gravity="center" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageButton
                     android:id="@+id/trendsbt"
                     style="@style/Widget.Chess.Action"
                     android:contentDescription="走势"
@@ -265,7 +285,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/morebt"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="40dp"
             android:text="更多棋局工具  ▾"
             android:textColor="@color/ui_muted"
             app:backgroundTint="@android:color/transparent"
@@ -273,10 +293,11 @@
         <LinearLayout
             android:id="@+id/advanced_tools"
             android:layout_width="match_parent"
-            android:layout_height="156dp"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="@drawable/ui_card"
             android:padding="8dp"
+            android:layout_marginBottom="4dp"
             android:visibility="gone">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -363,132 +384,45 @@
                         android:gravity="center" />
                 </LinearLayout>
             </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-                    <ImageButton
-                        android:id="@+id/playeraltbt"
-                        style="@style/Widget.Chess.Action"
-                        android:contentDescription="候选着法"
-                        android:tooltipText="候选着法"
-                        app:srcCompat="@drawable/alt_route" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="候选着法"
-                        android:textSize="11sp"
-                        android:textColor="@color/ui_muted"
-                        android:gravity="center" />
-                </LinearLayout>
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-                    <ImageButton
-                        android:id="@+id/quickbt"
-                        style="@style/Widget.Chess.Action"
-                        android:contentDescription="立即落子"
-                        android:tooltipText="立即落子"
-                        app:srcCompat="@drawable/quick" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="立即落子"
-                        android:textSize="11sp"
-                        android:textColor="@color/ui_muted"
-                        android:gravity="center" />
-                </LinearLayout>
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-                    <ImageButton
-                        android:id="@+id/importbt"
-                        style="@style/Widget.Chess.Action"
-                        android:contentDescription="导入棋局"
-                        android:tooltipText="导入棋局"
-                        app:srcCompat="@drawable/import_fen" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="导入棋局"
-                        android:textSize="11sp"
-                        android:textColor="@color/ui_muted"
-                        android:gravity="center" />
-                </LinearLayout>
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-                    <ImageButton
-                        android:id="@+id/exportbt"
-                        style="@style/Widget.Chess.Action"
-                        android:contentDescription="复制棋局"
-                        android:tooltipText="复制棋局"
-                        app:srcCompat="@drawable/export" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="复制棋局"
-                        android:textSize="11sp"
-                        android:textColor="@color/ui_muted"
-                        android:gravity="center" />
-                </LinearLayout>
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-                    <ImageButton
-                        android:id="@+id/stophelpbt"
-                        style="@style/Widget.Chess.Action"
-                        android:contentDescription="停止提示"
-                        android:tooltipText="停止提示"
-                        app:srcCompat="@drawable/quick" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="停止提示"
-                        android:textSize="11sp"
-                        android:textColor="@color/ui_muted"
-                        android:gravity="center" />
-                </LinearLayout>
-            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="156dp"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="@drawable/ui_card"
-            android:padding="12dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
             android:id="@+id/history_panel">
-            <TextView
+            <LinearLayout
+                android:id="@+id/history_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:id="@+id/history_title"
-                android:text="棋局记录"
-                android:textSize="14sp"
-                android:textColor="@color/ui_ink"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:id="@+id/history_title"
+                    android:text="棋局记录"
+                    android:textSize="14sp"
+                    android:textColor="@color/ui_ink"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/history_toggle_tv"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="展开 ▾"
+                    android:textSize="12sp"
+                    android:textColor="@color/ui_muted" />
+            </LinearLayout>
             <FrameLayout
+                android:id="@+id/history_body"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1">
+                android:layout_height="148dp"
+                android:layout_marginTop="6dp"
+                android:visibility="gone">
                 <ScrollView
                     android:id="@+id/historyscroll"
                     android:layout_width="match_parent"
