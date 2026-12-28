@@ -275,34 +275,7 @@ public class GameController implements EngineListener, SearchListener {
     }
 
     public synchronized void playerAskForHelp() {
-        if (state == ControllerState.WAITING_FOR_SANDBOX_MULTIPV) {
-            ControllerState restore = preSandboxState;
-            SandboxPvCallback cb = sandboxPvCallback;
-            sandboxPvCallback = null;
-            preSandboxState = null;
-            if (restore != null) {
-                state = restore;
-            } else if (game != null && game.currentBoard != null) {
-                state = game.currentBoard.bRedGo ? ControllerState.WAITING_FOR_USER : ControllerState.WAITING_FOR_ENGINE;
-            }
-            List<PvInfo> snapshot = multiPVs;
-            if (snapshot == null || snapshot.isEmpty()) {
-                ArrayList<Move> moves = new ArrayList<>();
-                Move fallback = new Move(new Board());
-                if (bestMove != null && fallback.fromUCCIString(bestMove)) {
-                    moves.add(fallback);
-                    snapshot = Collections.singletonList(new PvInfo(0, 0, 0, 0, 0, 0, 0, 0, false, false, false, moves));
-                } else {
-                    snapshot = Collections.emptyList();
-                }
-            }
-            final List<PvInfo> finalSnapshot = new ArrayList<>(snapshot);
-            if (cb != null) {
-                gui.runOnUIThread(() -> {
-                    if (!closed) cb.onResult(finalSnapshot);
-                });
-            }
-        } else if (state == ControllerState.WAITING_FOR_USER_MULTIPV) {
+        if (state == ControllerState.WAITING_FOR_USER_MULTIPV) {
             gui.onGameEvent(GameStatus.ILLEGAL, "正在分析推荐走法，请稍候...");
             return;
         }
