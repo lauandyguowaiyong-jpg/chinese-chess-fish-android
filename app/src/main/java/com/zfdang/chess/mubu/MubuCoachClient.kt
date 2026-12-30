@@ -84,7 +84,7 @@ object MubuCoachClient {
             appendLine()
             appendLine("注意：若未提供引擎长变，请侧重战略意图、关键子力与常见得失，不要硬编非法长变。如果提供了用户批注/跨局记忆/推演序列，请在讲解中自然回应。")
             appendLine(
-                """请按 JSON 输出：{"summary":"核心意图(1-2句)","main_line_explanation":"关键攻防计划","comparison":"常见误区/推演评估","takeaway":"一句口诀","cited_moves":[]}"""
+                """请按 JSON 输出（不含实战口诀）：{"summary":"核心意图(1-2句)","main_line_explanation":"关键攻防计划","comparison":"常见误区/推演评估","cited_moves":[]}"""
             )
         }
 
@@ -146,7 +146,6 @@ object MubuCoachClient {
                     summary = cardJson.optString("summary", "-"),
                     mainLineExplanation = cardJson.optString("main_line_explanation", "-"),
                     comparison = cardJson.optString("comparison", "-"),
-                    takeaway = cardJson.optString("takeaway", "-"),
                     citedMoves = emptyList(),
                 ),
                 sourceLabel = "AI 实时 (${cfg.model})",

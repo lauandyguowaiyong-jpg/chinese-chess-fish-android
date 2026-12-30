@@ -147,7 +147,7 @@ object MubuSandboxUi {
             gravity = Gravity.CENTER_VERTICAL
         }
         val hintBtn = MaterialButton(activity).apply {
-            text = "皮卡鱼提示"
+            text = "分析提示"
             textSize = 11.5f
             minWidth = 0
             setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
@@ -193,7 +193,7 @@ object MubuSandboxUi {
             val sideZh = if (boards[cursor].bRedGo) "红方走" else "黑方走"
             statusTv.text = "$activePvLabel ｜ 第 $cursor / ${moves.size} 步 ｜ $sideZh"
             seqTv.text = if (moveLabels.isEmpty()) {
-                "可点上方「皮卡鱼提示」获取 3 路方案，或直接在棋盘上落子假设"
+                "可点上方「分析提示」获取 3 路方案，或直接在棋盘上落子假设"
             } else {
                 "序列：" + moveLabels.mapIndexed { i, s ->
                     if (i + 1 == cursor) "【${i + 1}.$s】" else "${i + 1}.$s"
@@ -259,7 +259,7 @@ object MubuSandboxUi {
             val anchorBoard = prefixBoards.last()
             if (list.isEmpty()) {
                 pvChipsRow.addView(TextView(activity).apply {
-                    text = if (onRequestEngineHint != null) "点左侧「皮卡鱼提示」计算当前局面 3 路着法" else "可直接落子自由推演"
+                    text = if (onRequestEngineHint != null) "点左侧「分析提示」计算当前局面 3 路着法" else "可直接落子自由推演"
                     textSize = 11.5f
                     setTextColor(Color.parseColor("#6E6454"))
                 })
@@ -307,7 +307,7 @@ object MubuSandboxUi {
             if (isAnalyzing) {
                 onCancelEngineHint?.invoke()
                 isAnalyzing = false
-                hintBtn.text = "皮卡鱼提示"
+                hintBtn.text = "分析提示"
                 statusTv.text = "已取消分析"
                 return@setOnClickListener
             }
@@ -320,11 +320,11 @@ object MubuSandboxUi {
 
             isAnalyzing = true
             hintBtn.text = "计算中…点取消"
-            statusTv.text = "皮卡鱼正在分析当前推演局面（第 $cursor 步）…"
+            statusTv.text = "正在分析当前推演局面（第 $cursor 步）…"
             requester(targetBoard) { result ->
                 isAnalyzing = false
                 if (!activity.isFinishing && !activity.isDestroyed && dialog.isShowing) {
-                    hintBtn.text = "皮卡鱼提示"
+                    hintBtn.text = "分析提示"
                     if (result.isEmpty()) {
                         Toast.makeText(activity, "未能获取推荐走法，请重试", Toast.LENGTH_SHORT).show()
                         render()
@@ -343,7 +343,7 @@ object MubuSandboxUi {
             if (isAnalyzing) {
                 onCancelEngineHint?.invoke()
                 isAnalyzing = false
-                hintBtn.text = "皮卡鱼提示"
+                hintBtn.text = "分析提示"
             }
             while (boards.size > cursor + 1) boards.removeAt(boards.size - 1)
             while (moves.size > cursor) moves.removeAt(moves.size - 1)
