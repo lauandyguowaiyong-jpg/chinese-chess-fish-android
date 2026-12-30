@@ -90,6 +90,22 @@ class Settings(private val context: Context) {
     private val global_memory_key: String = "mubu_global_memory"
     var mubu_global_memory = false
 
+    // v3.2: dismissible play tip & official Xiangqi time controls
+    private val show_play_tip_key: String = "mubu_show_play_tip"
+    var mubu_show_play_tip = true
+
+    private val tc_id_key: String = "mubu_tc_id"
+    var mubu_tc_id = "rapid10"
+
+    private val tc_red_min_key: String = "mubu_tc_red_min"
+    var mubu_tc_red_min = 10
+
+    private val tc_blk_min_key: String = "mubu_tc_blk_min"
+    var mubu_tc_blk_min = 10
+
+    private val tc_inc_sec_key: String = "mubu_tc_inc_sec"
+    var mubu_tc_inc_sec = 10
+
     init {
         loadSettings()
 
@@ -107,6 +123,11 @@ class Settings(private val context: Context) {
         human_plays_red = getBoolean(human_plays_red_key, true)
         skill_level = getInt(skill_level_key, SKILL_INTERMEDIATE)
         mubu_global_memory = getBoolean(global_memory_key, false)
+        mubu_show_play_tip = getBoolean(show_play_tip_key, true)
+        mubu_tc_id = getString(tc_id_key, "rapid10")
+        mubu_tc_red_min = getInt(tc_red_min_key, 10)
+        mubu_tc_blk_min = getInt(tc_blk_min_key, 10)
+        mubu_tc_inc_sec = getInt(tc_inc_sec_key, 10)
     }
 
     private fun loadSettings() {
@@ -134,6 +155,11 @@ class Settings(private val context: Context) {
         setBoolean(human_plays_red_key, human_plays_red)
         setInt(skill_level_key, skill_level)
         setBoolean(global_memory_key, mubu_global_memory)
+        setBoolean(show_play_tip_key, mubu_show_play_tip)
+        setString(tc_id_key, mubu_tc_id)
+        setInt(tc_red_min_key, mubu_tc_red_min)
+        setInt(tc_blk_min_key, mubu_tc_blk_min)
+        setInt(tc_inc_sec_key, mubu_tc_inc_sec)
 
         try {
             context.openFileOutput(FILE_NAME, Context.MODE_PRIVATE).use { fos ->

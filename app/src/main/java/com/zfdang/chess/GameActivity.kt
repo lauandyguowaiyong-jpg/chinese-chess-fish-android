@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
@@ -25,6 +26,7 @@ import com.zfdang.chess.databinding.ActivityGameBinding
 import com.zfdang.chess.gamelogic.GameStatus
 import com.zfdang.chess.mubu.MubuAnnotationStore
 import com.zfdang.chess.mubu.MubuArrowOverlayView
+import com.zfdang.chess.mubu.MubuClockController
 import com.zfdang.chess.mubu.MubuCoachUi
 import com.zfdang.chess.mubu.MubuMemoryDb
 import com.zfdang.chess.mubu.MubuMemoryUi
@@ -44,6 +46,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
     private lateinit var chessLayout: FrameLayout
     private lateinit var chessView: ChessView
     private lateinit var mubuOverlay: MubuArrowOverlayView
+    private lateinit var mubuClock: MubuClockController
     private lateinit var historyAndTrendAdapter: HistoryAndTrendAdapter
     private lateinit var controller: GameController
     private lateinit var soundPlayer: SoundPlayer
@@ -143,6 +146,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         binding.playerbt.setImageResource(if (controller.isComputerPlaying) R.drawable.computer else R.drawable.person)
 
         updateMemoryChip()
+        initMubuClockAndTip()
         installCrashRecorder()
         showCrashReportIfAny()
         if (controller.isRedTurn) {
@@ -413,6 +417,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
                 }
                 binding.playerbt.setImageResource(if (controller.isComputerPlaying) R.drawable.computer else R.drawable.person)
                 controller.startNewGame()
+                if (::mubuClock.isInitialized) mubuClock.reset(true)
                 mubuOverlay.clear()
                 updateGameHistory()
                 binding.choice1bt.visibility = View.GONE
@@ -585,6 +590,9 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
                         message?.let { setStatusText(it) }
                         runCatching { soundPlayer.move() }
                         hideChoices()
+                        if (::mubuClock.isInitialized) {
+                            mubuClock.onMoveCompleted(controller.isRedTurn)
+                        }
                         val last = controller.game.lastMoveDesc.orEmpty()
                         if (last.isNotBlank() && !message.orEmpty().startsWith("已悔棋")) {
                             runCatching {
@@ -617,7 +625,13 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
         }
     }
 
+    override fun onPause() {
+        if (::mubuClock.isInitialized) mubuClock.pause()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        if (::mubuClock.isInitialized) mubuClock.release()
         if (::controller.isInitialized) controller.close()
         if (::soundPlayer.isInitialized) soundPlayer.release()
         super.onDestroy()
@@ -635,8 +649,81 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
 
     override fun onDialogPositiveClick() {
         updateMemoryChip()
+        syncPlayTipUi()
+        if (::mubuClock.isInitialized) mubuClock.reset(controller.isRedTurn)
         applyFlipState(!controller.isHumanRed() && controller.isComputerPlaying)
         setStatusText("设置已保存")
+    }
+
+    private fun initMubuClockAndTip() {
+        mubuClock = MubuClockController(
+            activity = this,
+            settings = controller.settings,
+            onTick = { renderMubuClock() },
+            onTimeout = { redTimedOut ->
+                val msg = if (redTimedOut) "红方用时耗尽（超时判负）" else "黑方用时耗尽（超时判负）"
+                setStatusText(msg)
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            },
+        )
+        mubuClock.reset(controller.isRedTurn)
+        binding.mubuTcBt.setOnClickListener {
+            MubuClockController.showTimeControlDialog(this, controller.settings) {
+                mubuClock.reset(controller.isRedTurn)
+            }
+        }
+        binding.mubuClockToggleBt.setOnClickListener { mubuClock.toggle() }
+        binding.mubuClockResetBt.setOnClickListener {
+            mubuClock.reset(controller.isRedTurn)
+            Toast.makeText(this, "计时已重置", Toast.LENGTH_SHORT).show()
+        }
+        binding.mubuPlayTipCloseBt.setOnClickListener { dismissPlayTip() }
+        binding.mubuPlayTipHideTv.setOnClickListener { dismissPlayTip() }
+        syncPlayTipUi()
+    }
+
+    private fun renderMubuClock() {
+        val unlimited = mubuClock.isUnlimited()
+        binding.mubuTcBt.text = "⏱ ${MubuClockController.describeSettings(controller.settings)} ▾"
+        binding.mubuClockToggleBt.text = if (mubuClock.isRunning) "暂停" else "开始计时"
+        binding.mubuClockToggleBt.setTextColor(
+            android.graphics.Color.parseColor(if (mubuClock.isRunning) "#B83B2A" else "#2B6C5B")
+        )
+        val rStr = MubuClockController.formatSeconds(mubuClock.redRemainingSec, unlimited)
+        val bStr = MubuClockController.formatSeconds(mubuClock.blkRemainingSec, unlimited)
+        binding.mubuClockRedTv.text = "红 $rStr"
+        binding.mubuClockBlkTv.text = "黑 $bStr"
+
+        fun styleClock(tv: TextView, sec: Long, isTurn: Boolean, isRed: Boolean) {
+            val bg = when {
+                !unlimited && sec <= 15L -> "#B83B2A"
+                !unlimited && sec <= 60L -> "#FDF4E2"
+                isTurn && isRed -> "#FAEAE7"
+                isTurn -> "#E9F4F0"
+                else -> "#F1EBE0"
+            }
+            val fg = when {
+                !unlimited && sec <= 15L -> "#FFFFFF"
+                !unlimited && sec <= 60L -> "#9D6813"
+                isRed -> "#B83B2A"
+                else -> "#1F2328"
+            }
+            tv.setBackgroundColor(android.graphics.Color.parseColor(bg))
+            tv.setTextColor(android.graphics.Color.parseColor(fg))
+        }
+        styleClock(binding.mubuClockRedTv, mubuClock.redRemainingSec, mubuClock.isRedTurn, true)
+        styleClock(binding.mubuClockBlkTv, mubuClock.blkRemainingSec, !mubuClock.isRedTurn, false)
+    }
+
+    private fun dismissPlayTip() {
+        controller.settings.mubu_show_play_tip = false
+        controller.settings.saveSettings()
+        syncPlayTipUi()
+        Toast.makeText(this, "已关闭对局小提示（可在设置中重新开启）", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun syncPlayTipUi() {
+        binding.mubuPlayTipCard.visibility = if (controller.settings.mubu_show_play_tip) View.VISIBLE else View.GONE
     }
 
     override fun onDialogNegativeClick() {}

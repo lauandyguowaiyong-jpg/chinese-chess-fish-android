@@ -27,6 +27,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zfdang.chess.databinding.ActivityManualPickerBinding
 import com.zfdang.chess.manuals.ManualEntry
+import com.zfdang.chess.mubu.MubuCoachUi
 import com.zfdang.chess.mubu.MubuPersonalManuals
 import com.zfdang.chess.utils.PathUtil
 import com.zfdang.chess.utils.WindowInsetsUtil
@@ -80,6 +81,7 @@ class ManualPickerActivity : AppCompatActivity() {
 
         binding.tabClassicBt.setOnClickListener { switchTab(TAB_CLASSIC) }
         binding.tabPersonalBt.setOnClickListener { switchTab(TAB_PERSONAL) }
+        binding.btnLibraryOverview.setOnClickListener { MubuCoachUi.showLibraryOverviewDialog(this) }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

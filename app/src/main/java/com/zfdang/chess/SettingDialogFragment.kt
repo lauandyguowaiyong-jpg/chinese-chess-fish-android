@@ -13,6 +13,7 @@ import androidx.fragment.app.DialogFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zfdang.chess.controllers.GameController
+import com.zfdang.chess.mubu.MubuClockController
 import com.zfdang.chess.mubu.MubuCoachUi
 import com.zfdang.chess.mubu.MubuMemoryUi
 
@@ -24,7 +25,7 @@ class SettingDialogFragment : DialogFragment() {
 
     private lateinit var settings: Settings
     private lateinit var controller: GameController
-    private var engineInfo: String = "Pikafish"
+    private var engineInfo: String = "内置智能分析"
     var listener: SettingDialogListener? = null
 
     fun setController(controller: GameController) {
@@ -33,7 +34,7 @@ class SettingDialogFragment : DialogFragment() {
     }
 
     fun setEngineInfo(info: String?) {
-        engineInfo = info?.takeIf { it.isNotBlank() } ?: "Pikafish"
+        engineInfo = info?.takeIf { it.isNotBlank() } ?: "内置智能分析"
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -43,7 +44,7 @@ class SettingDialogFragment : DialogFragment() {
         val view: View = inflater.inflate(R.layout.setting_dialog, null)
 
         val engineInfoTV = view.findViewById<TextView>(R.id.textView_engine_info)
-        engineInfoTV.text = "底层引擎：" + if (engineInfo.length > 24) engineInfo.substring(0, 24) + "…" else engineInfo
+        engineInfoTV.text = "分析引擎：内置智能分析"
 
         val radioHumanRed = view.findViewById<RadioButton>(R.id.radio_human_red)
         val radioHumanBlack = view.findViewById<RadioButton>(R.id.radio_human_black)
@@ -56,6 +57,8 @@ class SettingDialogFragment : DialogFragment() {
         )
 
         val booleanSound = view.findViewById<CompoundButton>(R.id.boolean_sound)
+        val booleanShowTip = view.findViewById<CompoundButton>(R.id.boolean_show_play_tip)
+        val btnTimeControl = view.findViewById<MaterialButton>(R.id.btn_mubu_time_control)
         val historyInput = view.findViewById<SeekBar>(R.id.seekbar_history)
         val historyText = view.findViewById<TextView>(R.id.textview_history)
         val booleanGlobalMem = view.findViewById<CompoundButton>(R.id.boolean_global_memory)
@@ -87,6 +90,15 @@ class SettingDialogFragment : DialogFragment() {
         skillRadios.getOrNull(settings.skill_level.coerceIn(0, 3))?.isChecked = true
 
         booleanSound.isChecked = settings.sound_effect
+        booleanShowTip.isChecked = settings.mubu_show_play_tip
+        btnTimeControl.text = "⏱ 对弈计时赛制：${MubuClockController.describeSettings(settings)}"
+        btnTimeControl.setOnClickListener {
+            activity?.let { act ->
+                MubuClockController.showTimeControlDialog(act, settings) {
+                    btnTimeControl.text = "⏱ 对弈计时赛制：${MubuClockController.describeSettings(settings)}"
+                }
+            }
+        }
         historyInput.progress = settings.history_moves.coerceIn(0, 6)
         historyText.text = historyInput.progress.toString()
         booleanGlobalMem.isChecked = settings.mubu_global_memory
@@ -158,6 +170,7 @@ class SettingDialogFragment : DialogFragment() {
                 val pickedSkill = skillRadios.indexOfFirst { it.isChecked }.takeIf { it >= 0 } ?: Settings.SKILL_INTERMEDIATE
                 settings.skill_level = pickedSkill
                 settings.sound_effect = booleanSound.isChecked
+                settings.mubu_show_play_tip = booleanShowTip.isChecked
                 settings.history_moves = historyInput.progress
                 settings.mubu_global_memory = booleanGlobalMem.isChecked
                 settings.openbook = booleanOpenbook.isChecked
