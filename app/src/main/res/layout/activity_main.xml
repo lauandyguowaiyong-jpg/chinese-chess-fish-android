@@ -11,65 +11,82 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="28dp">
-        <TextView
+        android:paddingHorizontal="20dp"
+        android:paddingTop="28dp"
+        android:paddingBottom="24dp">
+
+        <!-- Serene New-Chinese-Style Brand Header (v3.2) -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="慕步 · MUBU"
-            android:textSize="12sp"
-            android:textColor="@color/ui_muted"
-            android:letterSpacing="0.12"
-            android:layout_marginTop="24dp"/>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="一局棋，\n慢慢来。"
-            android:textSize="36sp"
-            android:textColor="@color/ui_ink"
-            android:textStyle="bold"
-            android:layout_marginTop="20dp"
-            android:lineSpacingExtra="4dp"/>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="与强手过招，或重温一盘好棋。"
-            android:textSize="15sp"
-            android:textColor="@color/ui_muted"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="20dp"/>
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="20dp">
+            <TextView
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:gravity="center"
+                android:text="慕"
+                android:textSize="21sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:background="@color/ui_red"
+                android:layout_marginEnd="12dp"/>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="慕步"
+                    android:textSize="26sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/ui_ink"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="象棋对弈 · 古谱新注"
+                    android:textSize="12sp"
+                    android:textColor="@color/ui_muted"
+                    android:layout_marginTop="2dp"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Dual Primary Entry: 对弈 FIRST, 棋谱 SECOND (研习 lives inside 棋谱) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_play"
             android:layout_width="match_parent"
-            android:layout_height="100dp"
-            android:layout_marginTop="12dp"
-            android:text="对弈　 →\n落子有声 · 人机对弈"
+            android:layout_height="112dp"
+            android:text="对弈　 →\n红黑互换 · 标准计时 · AI 讲解"
             android:textSize="18sp"
             android:textStyle="normal"
             android:gravity="start|center_vertical"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
             android:textColor="@color/white"
             app:backgroundTint="@color/ui_red"
             app:cornerRadius="20dp"
             app:strokeWidth="0dp"
-            app:strokeColor="@color/ui_line"
             app:icon="@drawable/ui_board"
             app:iconTint="@color/white"
-            app:iconSize="28dp"
-            app:iconPadding="22dp"
+            app:iconSize="30dp"
+            app:iconPadding="20dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"/>
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_learn"
             android:layout_width="match_parent"
-            android:layout_height="100dp"
+            android:layout_height="112dp"
             android:layout_marginTop="12dp"
-            android:text="棋谱　 →\n经典棋谱 · 个人棋谱"
+            android:text="棋谱　 →\n7 部经典新注 · 个人棋谱 · 研习"
             android:textSize="18sp"
             android:textStyle="normal"
             android:gravity="start|center_vertical"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
             android:textColor="@color/ui_ink"
             app:backgroundTint="@color/ui_surface"
             app:cornerRadius="20dp"
@@ -77,10 +94,108 @@
             app:strokeColor="@color/ui_line"
             app:icon="@drawable/manual"
             app:iconTint="@color/ui_red"
-            app:iconSize="28dp"
-            app:iconPadding="22dp"
+            app:iconSize="30dp"
+            app:iconPadding="20dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"/>
+
+        <!-- Compact 3-Stat Card (Real bundled 7-book library counts) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/ui_card"
+            android:paddingVertical="14dp"
+            android:paddingHorizontal="8dp">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1,041"
+                    android:textSize="19sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/ui_ink"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="经典棋局"
+                    android:textSize="11sp"
+                    android:textColor="@color/ui_muted"/>
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="2,186"
+                    android:textSize="19sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/ui_ink"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="新注讲解"
+                    android:textSize="11sp"
+                    android:textColor="@color/ui_muted"/>
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1,302"
+                    android:textSize="19sp"
+                    android:textStyle="bold"
+                    android:textColor="#9D6813"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="更优着法"
+                    android:textSize="11sp"
+                    android:textColor="@color/ui_muted"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Library Summary Strip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/ui_card"
+            android:padding="14dp">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="已内置 7 部新注典籍（离线可用）"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/ui_ink"/>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:lineSpacingExtra="4dp"
+                android:text="开局：《梅花谱》31局\n中局：《中国象棋中局妙手》299局\n残局：《百局象棋谱》105局 · 《烂柯神机》258局\n　　　《象棋残局基础》246局 · 《胡荣华精妙残局》96局\n　　　《江湖四大名局》6局"
+                android:textSize="12sp"
+                android:textColor="@color/ui_muted"/>
+        </LinearLayout>
+
+        <!-- Help / About -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -89,68 +204,41 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/button_help"
                 android:layout_width="0dp"
-                android:layout_height="72dp"
+                android:layout_height="60dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
                 android:text="帮助"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textColor="@color/ui_ink"
                 app:backgroundTint="@color/ui_surface"
-                app:cornerRadius="18dp"
+                app:cornerRadius="16dp"
                 app:strokeWidth="1dp"
                 app:strokeColor="@color/ui_line"
                 app:icon="@drawable/help"
                 app:iconTint="@color/ui_muted"
-                app:iconSize="22dp"
+                app:iconSize="20dp"
                 app:iconGravity="textStart"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"/>
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/button_about"
                 android:layout_width="0dp"
-                android:layout_height="72dp"
+                android:layout_height="60dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
                 android:text="关于"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textColor="@color/ui_ink"
                 app:backgroundTint="@color/ui_surface"
-                app:cornerRadius="18dp"
+                app:cornerRadius="16dp"
                 app:strokeWidth="1dp"
                 app:strokeColor="@color/ui_line"
-                app:icon="@drawable/ui_info"
+                app:icon="@drawable/info"
                 app:iconTint="@color/ui_muted"
-                app:iconSize="22dp"
+                app:iconSize="20dp"
                 app:iconGravity="textStart"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"/>
         </LinearLayout>
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_privacy"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="12dp"
-            android:text="隐私政策"
-            android:textSize="14sp"
-            android:textColor="@color/ui_muted"
-            app:backgroundTint="@android:color/transparent"
-            app:cornerRadius="18dp"
-            app:strokeWidth="1dp"
-            app:strokeColor="@color/ui_line"
-            app:icon="@drawable/ui_info"
-            app:iconTint="@color/ui_muted"
-            app:iconSize="20dp"
-            app:iconGravity="textStart"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"/>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="楚河汉界之间，自有天地。"
-            android:textSize="12sp"
-            android:textColor="@color/ui_muted"
-            android:gravity="center"
-            android:layout_marginTop="32dp"
-            android:layout_marginBottom="12dp"/>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

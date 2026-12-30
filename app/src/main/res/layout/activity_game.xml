@@ -65,6 +65,89 @@
                 android:tooltipText="对弈设置"
                 app:srcCompat="@drawable/tune" />
         </LinearLayout>
+
+        <!-- v3.2 Compact Dual Chess Clock Bar (official 2020 rules + custom) -->
+        <LinearLayout
+            android:id="@+id/mubu_clock_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/ui_card"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/mubu_tc_bt"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="⏱ 快棋（加秒） 10分+10秒 ▾"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/ui_ink"
+                    android:paddingVertical="2dp" />
+                <TextView
+                    android:id="@+id/mubu_clock_toggle_bt"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="开始计时"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:textColor="#2B6C5B"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp" />
+                <TextView
+                    android:id="@+id/mubu_clock_reset_bt"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="重置"
+                    android:textSize="11sp"
+                    android:textColor="@color/ui_muted"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/mubu_clock_red_tv"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="红 10:00"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/ui_red"
+                    android:fontFamily="monospace"
+                    android:background="#FAEAE7"
+                    android:paddingVertical="4dp"
+                    android:layout_marginEnd="6dp" />
+                <TextView
+                    android:id="@+id/mubu_clock_blk_tv"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="黑 10:00"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/ui_ink"
+                    android:fontFamily="monospace"
+                    android:background="#F1EBE0"
+                    android:paddingVertical="4dp" />
+            </LinearLayout>
+        </LinearLayout>
+
         <com.zfdang.chess.views.FittedChessLayout
             android:id="@+id/chesslayout"
             android:layout_width="match_parent"
@@ -448,6 +531,57 @@
                     android:lineSpacingExtra="8dp"
                     android:textColor="@color/ui_muted" />
             </FrameLayout>
+        </LinearLayout>
+
+        <!-- v3.2 Dismissible Play Tip Card (can be re-enabled in Settings) -->
+        <LinearLayout
+            android:id="@+id/mubu_play_tip_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:background="@drawable/ui_card"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="✦ 对局小提示"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/ui_ink" />
+                <TextView
+                    android:id="@+id/mubu_play_tip_close_bt"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:gravity="center"
+                    android:text="×"
+                    android:textSize="18sp"
+                    android:textColor="@color/ui_muted" />
+            </LinearLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="3dp"
+                android:text="对弈中点击「提示」查看推荐箭头；点击「推演」进入全屏沙盘逐手试算；点击「存棋谱」将自动附带批注存入「棋谱 → 个人棋谱」。"
+                android:textSize="12sp"
+                android:textColor="@color/ui_muted" />
+            <TextView
+                android:id="@+id/mubu_play_tip_hide_tv"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginTop="4dp"
+                android:text="关闭提示（可在设置中重新开启）"
+                android:textSize="11sp"
+                android:textColor="@color/ui_muted" />
         </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
