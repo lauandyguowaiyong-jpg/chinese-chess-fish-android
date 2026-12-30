@@ -233,12 +233,31 @@
                 app:cornerRadius="16dp"
                 app:strokeWidth="1dp"
                 app:strokeColor="@color/ui_line"
-                app:icon="@drawable/info"
+                app:icon="@drawable/ui_info"
                 app:iconTint="@color/ui_muted"
                 app:iconSize="20dp"
                 app:iconGravity="textStart"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"/>
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_privacy"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:text="隐私政策"
+            android:textSize="13sp"
+            android:textColor="@color/ui_muted"
+            app:backgroundTint="@android:color/transparent"
+            app:cornerRadius="16dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="@color/ui_line"
+            app:icon="@drawable/ui_info"
+            app:iconTint="@color/ui_muted"
+            app:iconSize="18dp"
+            app:iconGravity="textStart"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"/>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
