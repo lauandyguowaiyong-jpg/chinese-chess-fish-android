@@ -81,7 +81,7 @@
             android:layout_width="match_parent"
             android:layout_height="112dp"
             android:layout_marginTop="12dp"
-            android:text="棋谱　 →\n7 部经典新注 · 个人棋谱 · 研习"
+            android:text="棋谱　 →\n8 部精注典籍 · 个人棋谱 · 免初始化"
             android:textSize="18sp"
             android:textStyle="normal"
             android:gravity="start|center_vertical"
@@ -117,7 +117,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="1,041"
+                    android:text="1,590"
                     android:textSize="19sp"
                     android:textStyle="bold"
                     android:textColor="@color/ui_ink"/>
@@ -137,7 +137,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="2,186"
+                    android:text="2,827"
                     android:textSize="19sp"
                     android:textStyle="bold"
                     android:textColor="@color/ui_ink"/>
@@ -157,7 +157,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="1,302"
+                    android:text="1,912"
                     android:textSize="19sp"
                     android:textStyle="bold"
                     android:textColor="#9D6813"/>
@@ -181,7 +181,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="已内置 7 部新注典籍（离线可用）"
+                android:text="已内置 8 部精注典籍（免初始化 · 离线可用）"
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:textColor="@color/ui_ink"/>
@@ -190,7 +190,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:lineSpacingExtra="4dp"
-                android:text="开局：《梅花谱》31局\n中局：《中国象棋中局妙手》299局\n残局：《百局象棋谱》105局 · 《烂柯神机》258局\n　　　《象棋残局基础》246局 · 《胡荣华精妙残局》96局\n　　　《江湖四大名局》6局"
+                android:text="开局：《梅花谱》31局\n中局：《中国象棋中局妙手》299局\n残局：《适情雅趣》549局 · 《烂柯神机》258局\n　　　《象棋残局基础》246局 · 《百局象棋谱》105局\n　　　《胡荣华精妙残局》96局 · 《江湖四大名局》6局"
                 android:textSize="12sp"
                 android:textColor="@color/ui_muted"/>
         </LinearLayout>

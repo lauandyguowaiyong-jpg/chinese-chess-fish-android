@@ -5,8 +5,6 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -14,18 +12,14 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.isGone
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zfdang.chess.controllers.ControllerListener
 import com.zfdang.chess.controllers.ManualController
 import com.zfdang.chess.databinding.ActivityManualBinding
 import com.zfdang.chess.gamelogic.GameStatus
-import com.zfdang.chess.manuals.ManualLibrary
-import com.zfdang.chess.manuals.ManualLibraryPreparation
+import com.zfdang.chess.mubu.MubuAnnotatedLibrary
 import com.zfdang.chess.mubu.MubuAnnotation
 import com.zfdang.chess.mubu.MubuAnnotationStore
 import com.zfdang.chess.mubu.MubuArrowOverlayView
@@ -33,15 +27,13 @@ import com.zfdang.chess.mubu.MubuCoachUi
 import com.zfdang.chess.mubu.MubuMemoryUi
 import com.zfdang.chess.mubu.MubuPersonalManuals
 import com.zfdang.chess.mubu.MubuSandboxUi
-import com.zfdang.chess.utils.PathUtil
 import com.zfdang.chess.views.ChessView
 import java.io.File
 
 class ManualActivity() : AppCompatActivity(), ControllerListener,
     View.OnClickListener {
 
-    private lateinit var waitingDialog: AlertDialog
-    private var last_selected_path = ""
+    private var last_book_key = ""
     private var last_tab = ManualPickerActivity.TAB_CLASSIC
     private var currentManualId = "manual_default"
 
@@ -49,10 +41,14 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         if (result.resultCode == Activity.RESULT_OK) {
             val tab = result.data?.getStringExtra(ManualPickerActivity.EXTRA_TAB) ?: ManualPickerActivity.TAB_CLASSIC
             last_tab = tab
+            val bookKey = result.data?.getStringExtra(ManualPickerActivity.EXTRA_ANNOTATED_BOOK).orEmpty()
+            val slug = result.data?.getStringExtra(ManualPickerActivity.EXTRA_ANNOTATED_SLUG).orEmpty()
+            if (bookKey.isNotBlank() && slug.isNotBlank()) {
+                last_book_key = bookKey
+                loadAnnotatedManual(bookKey, slug)
+                return@registerForActivityResult
+            }
             result.data?.getStringExtra(ManualPickerActivity.EXTRA_MANUAL)?.let { path ->
-                if (tab == ManualPickerActivity.TAB_CLASSIC) {
-                    last_selected_path = File(path).parent.orEmpty()
-                }
                 loadManualFromFile(path)
             }
         }
@@ -119,54 +115,13 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         soundPlayer = SoundPlayer(this, controller)
         updateNavigation()
         updateMubuOverlay()
-        setStatusText(getString(R.string.manual_not_loaded))
-        binding.openbt.isEnabled = false
 
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (!isFinishing && !isDestroyed) initManual()
-        }, 500)
-
-        last_selected_path = PathUtil.getInternalAppFilesDir(this, "XQF")
-    }
-
-    private fun initManual() {
-        ManualLibrary.prepare().observe(this) { state ->
-            if (isFinishing || isDestroyed) return@observe
-            when (state) {
-                ManualLibraryPreparation.State.Checking -> binding.openbt.isEnabled = false
-                ManualLibraryPreparation.State.Copying -> {
-                    binding.openbt.isEnabled = false
-                    if (!::waitingDialog.isInitialized || !waitingDialog.isShowing) {
-                        waitingDialog = MaterialAlertDialogBuilder(this)
-                            .setBackground(AppCompatResources.getDrawable(this, R.drawable.ui_dialog_background))
-                            .setCancelable(false)
-                            .setTitle(R.string.manual_initializing_title)
-                            .setMessage(R.string.manual_initializing_message)
-                            .create()
-                        waitingDialog.show()
-                    }
-                }
-                ManualLibraryPreparation.State.Ready -> {
-                    binding.openbt.isEnabled = true
-                    if (::waitingDialog.isInitialized && waitingDialog.isShowing) {
-                        waitingDialog.dismiss()
-                        Toast.makeText(this, R.string.manual_initializing_done, Toast.LENGTH_SHORT).show()
-                    }
-                }
-                is ManualLibraryPreparation.State.Failed -> {
-                    if (::waitingDialog.isInitialized) waitingDialog.dismiss()
-                    waitingDialog = MaterialAlertDialogBuilder(this)
-                        .setBackground(AppCompatResources.getDrawable(this, R.drawable.ui_dialog_background))
-                        .setTitle(R.string.manual_initializing_failed)
-                        .setMessage(R.string.manual_initializing_retry_message)
-                        .setCancelable(false)
-                        .setPositiveButton(R.string.manual_retry) { _, _ -> ManualLibrary.prepare() }
-                        .setNegativeButton(R.string.manual_return_home) { _, _ -> saveThenExit() }
-                        .create()
-                    waitingDialog.show()
-                }
-            }
-        }
+        // No full XQF library copying/initialization: immediately ready with annotated books + personal manuals.
+        binding.openbt.isEnabled = true
+        setStatusText("已就绪 · 点击「打开棋谱」浏览精注典籍与个人棋谱")
+        Thread {
+            runCatching { MubuAnnotatedLibrary.ensureLoaded(this) }
+        }.start()
     }
 
     fun setStatusText(text: String) {
@@ -367,7 +322,7 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
     private fun showOpenManualDialog() {
         manualPicker.launch(
             Intent(this, ManualPickerActivity::class.java)
-                .putExtra(ManualPickerActivity.EXTRA_DIRECTORY, last_selected_path)
+                .putExtra(ManualPickerActivity.EXTRA_BOOK_KEY, last_book_key)
                 .putExtra(ManualPickerActivity.EXTRA_TAB, last_tab)
         )
     }
@@ -377,17 +332,9 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         binding.notescroll.scrollTo(0, 0)
     }
 
-    fun loadManualFromFile(file: String) {
-        val f = File(file)
-        val result = if (MubuPersonalManuals.isPersonalFile(f)) {
-            val loaded = MubuPersonalManuals.loadAsXqfManual(f)
-            if (loaded != null) controller.loadManualObject(loaded) else false
-        } else {
-            controller.loadManualFromFile(file)
-        }
-        if (result) {
-            currentManualId = if (MubuPersonalManuals.isPersonalFile(f)) "personal_${f.name}" else "manual_${f.name}"
-            val srcTag = if (MubuPersonalManuals.isPersonalFile(f)) "【个人】" else ""
+    private fun applyLoadedManual(result: Boolean, manualId: String, srcTag: String) {
+        if (result && controller.manual != null) {
+            currentManualId = manualId
             binding.textViewTitle.text = srcTag + (if (controller.manual.title.isNullOrEmpty()) controller.manual.filename else controller.manual.title)
             binding.textViewRed.visibility = View.VISIBLE
             binding.textViewRed.text = controller.manual.red.ifEmpty { getString(R.string.manual_red_unknown) }
@@ -415,6 +362,25 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
         updateMubuOverlay()
     }
 
+    private fun loadAnnotatedManual(bookKey: String, slug: String) {
+        val loaded = MubuAnnotatedLibrary.loadAsXqfManual(this, bookKey, slug)
+        val ok = if (loaded != null) controller.loadManualObject(loaded) else false
+        applyLoadedManual(ok, "ann_${bookKey}_${slug}", "【精注】")
+    }
+
+    fun loadManualFromFile(file: String) {
+        val f = File(file)
+        val result = if (MubuPersonalManuals.isPersonalFile(f)) {
+            val loaded = MubuPersonalManuals.loadAsXqfManual(f)
+            if (loaded != null) controller.loadManualObject(loaded) else false
+        } else {
+            controller.loadManualFromFile(file)
+        }
+        val manualId = if (MubuPersonalManuals.isPersonalFile(f)) "personal_${f.name}" else "manual_${f.name}"
+        val srcTag = if (MubuPersonalManuals.isPersonalFile(f)) "【个人】" else ""
+        applyLoadedManual(result, manualId, srcTag)
+    }
+
     override fun onGameEvent(status: GameStatus?, message: String?) {
         Log.d("ManualActivity", "onGameEvent: $status, $message")
         when (status) {
@@ -438,7 +404,6 @@ class ManualActivity() : AppCompatActivity(), ControllerListener,
     }
 
     override fun onDestroy() {
-        if (::waitingDialog.isInitialized) waitingDialog.dismiss()
         if (::controller.isInitialized) controller.close()
         if (::soundPlayer.isInitialized) soundPlayer.release()
         super.onDestroy()

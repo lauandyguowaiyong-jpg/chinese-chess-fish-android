@@ -184,9 +184,9 @@ class MubuClockController(
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    var redRemainingSec: Long = 600L
+    var redRemainingSec: Long = settings.mubu_tc_red_min.coerceAtLeast(0) * 60L
         private set
-    var blkRemainingSec: Long = 600L
+    var blkRemainingSec: Long = settings.mubu_tc_blk_min.coerceAtLeast(0) * 60L
         private set
     var isRedTurn: Boolean = true
         private set
@@ -221,15 +221,14 @@ class MubuClockController(
         }
     }
 
-    init {
-        reset(true)
-    }
+    // Do NOT call onTick() inside init: callers may reference the lateinit property holding this instance.
 
     fun isUnlimited(): Boolean =
         settings.mubu_tc_id == "none" || (settings.mubu_tc_red_min <= 0 && settings.mubu_tc_blk_min <= 0)
 
     fun reset(redToMove: Boolean = true) {
-        pause()
+        isRunning = false
+        handler.removeCallbacks(ticker)
         timeoutReported = false
         redRemainingSec = settings.mubu_tc_red_min.coerceAtLeast(0) * 60L
         blkRemainingSec = settings.mubu_tc_blk_min.coerceAtLeast(0) * 60L

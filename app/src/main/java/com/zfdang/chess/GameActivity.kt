@@ -59,6 +59,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashRecorder()
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -147,7 +148,6 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
 
         updateMemoryChip()
         initMubuClockAndTip()
-        installCrashRecorder()
         showCrashReportIfAny()
         if (controller.isRedTurn) {
             setStatusText("等待红方走棋")
@@ -683,6 +683,7 @@ class GameActivity() : AppCompatActivity(), View.OnTouchListener, ControllerList
     }
 
     private fun renderMubuClock() {
+        if (!::mubuClock.isInitialized) return
         val unlimited = mubuClock.isUnlimited()
         binding.mubuTcBt.text = "⏱ ${MubuClockController.describeSettings(controller.settings)} ▾"
         binding.mubuClockToggleBt.text = if (mubuClock.isRunning) "暂停" else "开始计时"

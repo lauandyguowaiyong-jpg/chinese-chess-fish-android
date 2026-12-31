@@ -26,22 +26,24 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zfdang.chess.databinding.ActivityManualPickerBinding
-import com.zfdang.chess.manuals.ManualEntry
+import com.zfdang.chess.mubu.MubuAnnotatedLibrary
 import com.zfdang.chess.mubu.MubuCoachUi
 import com.zfdang.chess.mubu.MubuPersonalManuals
-import com.zfdang.chess.utils.PathUtil
 import com.zfdang.chess.utils.WindowInsetsUtil
 import java.io.File
 import java.util.concurrent.Executors
 
 /**
  * Unified manual browser with cleanly separated tabs:
- * - 经典棋谱 (read-only built-in XQF library in "XQF/")
- * - 个人棋谱 (user's saved games in "PersonalManuals/", supports long-press delete)
+ * - 经典棋谱: ONLY engine-annotated classical books from MubuAnnotatedLibrary (instant, zero XQF init).
+ * - 个人棋谱: user's saved games in "PersonalManuals/" (supports long-press delete).
  */
 class ManualPickerActivity : AppCompatActivity() {
     private data class PickerRow(
-        val file: File,
+        val idKey: String,
+        val file: File? = null,
+        val bookKey: String = "",
+        val slug: String = "",
         val isDir: Boolean,
         val isPersonal: Boolean,
         val title: String,
@@ -49,8 +51,7 @@ class ManualPickerActivity : AppCompatActivity() {
     )
 
     private lateinit var binding: ActivityManualPickerBinding
-    private lateinit var library: File
-    private lateinit var directory: File
+    private var selectedBookKey: String = ""
     private var activeTab: String = TAB_CLASSIC
     private val executor = Executors.newSingleThreadExecutor()
     private var generation = 0
@@ -63,9 +64,7 @@ class ManualPickerActivity : AppCompatActivity() {
         setContentView(binding.root)
         WindowInsetsUtil.apply(this, binding.root)
 
-        library = File(PathUtil.getInternalAppFilesDir(this, "XQF")).canonicalFile
-        val requested = savedInstanceState?.getString("directory") ?: intent.getStringExtra(EXTRA_DIRECTORY)
-        directory = requested?.let { safeDirectory(File(it)) } ?: library
+        selectedBookKey = savedInstanceState?.getString("bookKey") ?: intent.getStringExtra(EXTRA_BOOK_KEY).orEmpty()
         activeTab = savedInstanceState?.getString("tab") ?: intent.getStringExtra(EXTRA_TAB) ?: TAB_CLASSIC
 
         binding.manualList.layoutManager = LinearLayoutManager(this)
@@ -85,8 +84,8 @@ class ManualPickerActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (activeTab == TAB_CLASSIC && directory != library) {
-                    openDirectory(directory.parentFile ?: library)
+                if (activeTab == TAB_CLASSIC && selectedBookKey.isNotEmpty()) {
+                    openBook("")
                 } else {
                     finish()
                 }
@@ -124,66 +123,97 @@ class ManualPickerActivity : AppCompatActivity() {
     }
 
     private fun loadCurrentTab() {
-        if (activeTab == TAB_PERSONAL) loadPersonalList() else loadClassicDirectory()
+        if (activeTab == TAB_PERSONAL) loadPersonalList() else loadAnnotatedClassic()
     }
 
-    private fun safeDirectory(file: File): File? = runCatching {
-        file.canonicalFile.takeIf { it.isDirectory && (it == library || it.path.startsWith(library.path + File.separator)) }
-    }.getOrNull()
-
-    private fun openDirectory(file: File) {
-        directory = safeDirectory(file) ?: library
+    private fun openBook(bookKey: String) {
+        selectedBookKey = bookKey
         binding.searchManual.setText("")
         binding.searchManual.clearFocus()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(binding.searchManual.windowToken, 0)
-        loadClassicDirectory()
+        loadAnnotatedClassic()
     }
 
-    private fun loadClassicDirectory() {
-        val requested = directory
+    private fun renderBreadcrumbs() {
+        binding.breadcrumbs.removeAllViews()
+        val rootBtn = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = "已精注典籍"
+            setTextColor(ContextCompat.getColor(this@ManualPickerActivity, if (selectedBookKey.isEmpty()) R.color.ui_red else R.color.ui_muted))
+            textSize = 13f
+            minimumHeight = dp(48)
+            setOnClickListener { openBook("") }
+        }
+        binding.breadcrumbs.addView(rootBtn)
+        if (selectedBookKey.isNotEmpty()) {
+            binding.breadcrumbs.addView(
+                TextView(this).apply { text = "›"; gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(dp(16), dp(48))
+            )
+            val bookBtn = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = MubuAnnotatedLibrary.findBookTitle(this@ManualPickerActivity, selectedBookKey)
+                setTextColor(ContextCompat.getColor(this@ManualPickerActivity, R.color.ui_red))
+                textSize = 13f
+                minimumHeight = dp(48)
+            }
+            binding.breadcrumbs.addView(bookBtn)
+        }
+        binding.breadcrumbScroll.post { binding.breadcrumbScroll.fullScroll(View.FOCUS_RIGHT) }
+    }
+
+    private fun loadAnnotatedClassic() {
         val requestGeneration = ++generation
+        val requestedBook = selectedBookKey
         rows = emptyList()
         filterEntries()
         binding.emptyList.visibility = View.GONE
-        binding.listSummary.text = getString(R.string.manual_picker_loading)
-        binding.breadcrumbs.removeAllViews()
-        val chain = generateSequence(directory) { if (it == library) null else it.parentFile }.toList().reversed()
-        chain.forEachIndexed { index, folder ->
-            val button = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
-                text = if (folder == library) getString(R.string.manual_library) else folder.name
-                setTextColor(ContextCompat.getColor(this@ManualPickerActivity, if (folder == directory) R.color.ui_red else R.color.ui_muted))
-                textSize = 13f
-                minimumHeight = dp(48)
-                setOnClickListener { openDirectory(folder) }
-            }
-            binding.breadcrumbs.addView(button)
-            if (index != chain.lastIndex) {
-                binding.breadcrumbs.addView(
-                    TextView(this).apply { text = "›"; gravity = Gravity.CENTER },
-                    LinearLayout.LayoutParams(dp(16), dp(48))
-                )
-            }
-        }
-        binding.breadcrumbScroll.post { binding.breadcrumbScroll.fullScroll(View.FOCUS_RIGHT) }
+        binding.listSummary.text = "正在读取已精注典籍…"
         executor.execute {
-            val files = runCatching { ManualEntry.readDirectory(requested) }.getOrNull()
-            runOnUiThread {
-                if (isDestroyed || isFinishing || requestGeneration != generation) return@runOnUiThread
-                rows = files.orEmpty().map { entry ->
+            val books = MubuAnnotatedLibrary.listBooks(this)
+            val validBook = requestedBook.takeIf { k -> books.any { it.key == k } }.orEmpty()
+            val mappedRows = if (validBook.isEmpty()) {
+                books.map { b ->
+                    val extra = buildString {
+                        append("【${b.phase}】${b.games} 局 · ${b.cards} 卡")
+                        if (b.better > 0) append(" · ★${b.better}更优")
+                        if (b.errata > 0) append(" · ${b.errata}校勘")
+                    }
                     PickerRow(
-                        file = entry.file,
-                        isDir = entry.isDir,
+                        idKey = "book::${b.key}",
+                        bookKey = b.key,
+                        isDir = true,
                         isPersonal = false,
-                        title = entry.title,
-                        subtitle = if (entry.isDir) getString(R.string.manual_folder_hint) else getString(R.string.manual_file_hint),
+                        title = "《${b.title}》",
+                        subtitle = "$extra\n${b.subtitle}",
                     )
                 }
-                filterEntries()
-                if (files == null) {
-                    binding.emptyList.text = getString(R.string.manual_picker_unavailable)
-                    binding.emptyList.visibility = View.VISIBLE
+            } else {
+                MubuAnnotatedLibrary.listGames(this, validBook).map { g ->
+                    val meta = buildList {
+                        if (g.subGroup.isNotBlank()) add(g.subGroup)
+                        add("${g.moves.size}步")
+                        add("${g.cardCount}处新注")
+                        if (g.betterCount > 0) add("★${g.betterCount}更优")
+                        if (g.initEval.isNotBlank()) add(g.initEval)
+                    }.joinToString(" · ")
+                    PickerRow(
+                        idKey = "game::${g.bookKey}::${g.slug}",
+                        bookKey = g.bookKey,
+                        slug = g.slug,
+                        isDir = false,
+                        isPersonal = false,
+                        title = g.title,
+                        subtitle = meta,
+                    )
                 }
+            }
+            runOnUiThread {
+                if (isDestroyed || isFinishing || requestGeneration != generation) return@runOnUiThread
+                selectedBookKey = validBook
+                binding.btnLibraryOverview.text = "${books.size}部新注"
+                renderBreadcrumbs()
+                rows = mappedRows
+                filterEntries()
             }
         }
     }
@@ -205,6 +235,7 @@ class ManualPickerActivity : AppCompatActivity() {
                         item.result.takeIf { it.isNotBlank() },
                     ).joinToString(" · ")
                     PickerRow(
+                        idKey = "personal::${item.file.path}",
                         file = item.file,
                         isDir = false,
                         isPersonal = true,
@@ -228,15 +259,19 @@ class ManualPickerActivity : AppCompatActivity() {
             } else {
                 "没有找到匹配的个人棋谱"
             }
+        } else if (selectedBookKey.isEmpty()) {
+            binding.listSummary.text = "仅展示已完成引擎精注的典籍 · 共 ${visible.size} 部（免初始化秒开）"
+            binding.emptyList.text = if (query.isEmpty()) "暂无已精注典籍" else "没有找到匹配的典籍"
         } else {
-            binding.listSummary.text = getString(R.string.manual_picker_summary, visible.count { it.isDir }, visible.count { !it.isDir })
-            binding.emptyList.text = if (query.isEmpty()) getString(R.string.manual_empty_folder) else getString(R.string.manual_search_empty)
+            val bookName = MubuAnnotatedLibrary.findBookTitle(this, selectedBookKey)
+            binding.listSummary.text = "《$bookName》 · 共 ${visible.size} 局（均含精注讲解）"
+            binding.emptyList.text = if (query.isEmpty()) "当前典籍暂无棋局" else "没有找到匹配的棋局"
         }
         binding.emptyList.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString("directory", directory.path)
+        outState.putString("bookKey", selectedBookKey)
         outState.putString("tab", activeTab)
         super.onSaveInstanceState(outState)
     }
@@ -250,7 +285,7 @@ class ManualPickerActivity : AppCompatActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private inner class ManualAdapter : ListAdapter<PickerRow, ManualRow>(object : DiffUtil.ItemCallback<PickerRow>() {
-        override fun areItemsTheSame(oldItem: PickerRow, newItem: PickerRow) = oldItem.file.path == newItem.file.path
+        override fun areItemsTheSame(oldItem: PickerRow, newItem: PickerRow) = oldItem.idKey == newItem.idKey
         override fun areContentsTheSame(oldItem: PickerRow, newItem: PickerRow) = oldItem == newItem
     }) {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ManualRow {
@@ -295,34 +330,43 @@ class ManualPickerActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: ManualRow, position: Int) {
             val entry = getItem(position)
-            val file = entry.file
             holder.title.text = entry.title
             holder.subtitle.text = entry.subtitle
             holder.icon.setImageResource(if (entry.isDir) R.drawable.ic_manual_folder else R.drawable.manual)
             val tint = when {
-                entry.isDir -> ContextCompat.getColor(this@ManualPickerActivity, R.color.ui_muted)
+                entry.isDir -> ContextCompat.getColor(this@ManualPickerActivity, R.color.ui_red)
                 entry.isPersonal -> Color.parseColor("#0F766E")
                 else -> ContextCompat.getColor(this@ManualPickerActivity, R.color.ui_red)
             }
             holder.icon.setColorFilter(tint)
             holder.itemView.setOnClickListener {
                 if (entry.isDir) {
-                    openDirectory(file)
+                    openBook(entry.bookKey)
+                } else if (entry.isPersonal && entry.file != null) {
+                    setResult(
+                        Activity.RESULT_OK,
+                        Intent()
+                            .putExtra(EXTRA_MANUAL, entry.file.path)
+                            .putExtra(EXTRA_TAB, TAB_PERSONAL)
+                    )
+                    finish()
                 } else {
                     setResult(
                         Activity.RESULT_OK,
                         Intent()
-                            .putExtra(EXTRA_MANUAL, file.path)
-                            .putExtra(EXTRA_TAB, if (entry.isPersonal) TAB_PERSONAL else TAB_CLASSIC)
+                            .putExtra(EXTRA_ANNOTATED_BOOK, entry.bookKey)
+                            .putExtra(EXTRA_ANNOTATED_SLUG, entry.slug)
+                            .putExtra(EXTRA_TAB, TAB_CLASSIC)
                     )
                     finish()
                 }
             }
-            if (entry.isPersonal) {
+            if (entry.isPersonal && entry.file != null) {
+                val file = entry.file
                 holder.itemView.setOnLongClickListener {
                     MaterialAlertDialogBuilder(this@ManualPickerActivity)
                         .setTitle("删除个人棋谱？")
-                        .setMessage("确定要删除「${entry.title}」吗？此操作不影响经典棋谱。")
+                        .setMessage("确定要删除「${entry.title}」吗？此操作不影响精注典籍。")
                         .setPositiveButton("删除") { _, _ ->
                             if (MubuPersonalManuals.deleteManual(this@ManualPickerActivity, file)) {
                                 Toast.makeText(this@ManualPickerActivity, "已删除", Toast.LENGTH_SHORT).show()
@@ -344,7 +388,9 @@ class ManualPickerActivity : AppCompatActivity() {
     private class ManualRow(view: View, val icon: ImageView, val title: TextView, val subtitle: TextView) : RecyclerView.ViewHolder(view)
 
     companion object {
-        const val EXTRA_DIRECTORY = "manual_directory"
+        const val EXTRA_BOOK_KEY = "manual_book_key"
+        const val EXTRA_ANNOTATED_BOOK = "manual_annotated_book"
+        const val EXTRA_ANNOTATED_SLUG = "manual_annotated_slug"
         const val EXTRA_MANUAL = "manual_path"
         const val EXTRA_TAB = "manual_tab"
         const val TAB_CLASSIC = "classic"
